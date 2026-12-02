@@ -2350,14 +2350,25 @@ async function persistNeedCell(terminal,month,year,value){
  _firebasePending++;fbSaveState('saving');
  try{
   const ref=db.collection('settings').doc('fte_data');
-  const path=`needs.${String(year)}.${terminal}.${String(month)}`;
+  const y=String(year),m=String(month);
   const parsed=value===''||value===null||value===undefined?undefined:parseFloat(value);
-  const upd={};upd[path]=parsed===undefined?firebase.firestore.FieldValue.delete():parsed;
-  await ref.update(upd); // update only THIS cell; cannot overwrite other FTE entries
+  // Transaction reads the latest Firebase document first, changes ONLY this terminal/month,
+  // then writes the merged document back. This handles __sup__ exactly like a terminal without losing other values.
+  await db.runTransaction(async tx=>{
+    const snap=await tx.get(ref);
+    const remote=snap.exists?snap.data():{terminals:[],needs:{}};
+    if(!remote.needs)remote.needs={};if(!remote.needs[y])remote.needs[y]={};if(!remote.needs[y][terminal])remote.needs[y][terminal]={};
+    if(parsed===undefined)delete remote.needs[y][terminal][m];else remote.needs[y][terminal][m]=parsed;
+    tx.set(ref,remote);
+  });
+  // Read back the exact cell.
   const check=await ref.get();if(!check.exists)throw new Error('fte_data missing after write');
-  const d=check.data();const remote=d?.needs?.[String(year)]?.[terminal]?.[String(month)];
-  if(parsed===undefined){if(remote!==undefined)throw new Error('cell clear was not confirmed');}
-  else if(!sameValue(remote,parsed))throw new Error(`cell read-back ${remote} does not match ${parsed}`);
+  const remote=check.data()?.needs?.[y]?.[terminal]?.[m];
+  if(parsed===undefined){if(remote!==undefined)throw new Error(`${terminal} ${m}: clear not confirmed`);}
+  else if(Number(remote)!==Number(parsed))throw new Error(`${terminal} ${m}: Firebase has ${remote}, expected ${parsed}`);
+  // Keep local model aligned to confirmed Firebase value.
+  if(!FTE_DATA.needs)FTE_DATA.needs={};if(!FTE_DATA.needs[y])FTE_DATA.needs[y]={};if(!FTE_DATA.needs[y][terminal])FTE_DATA.needs[y][terminal]={};
+  if(parsed===undefined)delete FTE_DATA.needs[y][terminal][m];else FTE_DATA.needs[y][terminal][m]=parsed;
   return true;
  }finally{_firebasePending=Math.max(0,_firebasePending-1);if(_firebasePending===0)fbSaveState('saved');}
 }
@@ -2595,7 +2606,7 @@ function renderTurnaround(){
     let h=`<div class="fte-section">
       <div class="fte-section-title">
         Supervisors
-        <span style="font-weight:400;font-size:10px;opacity:.8;margin-left:auto">Need = enter per month · Actual = live headcount · Gap = Need − Actual</span>
+        <span style="font-weight:400;font-size:10px;opacity:.8;margin-left:auto">Need = enter per month · Actual = live headcount · Gap = Need − Actual · <b>saved to Firebase under __sup__</b></span>
       </div>
       <div class="fte-tbl-wrap"><table class="fte-tbl">
         <thead><tr>
@@ -2607,7 +2618,7 @@ function renderTurnaround(){
     h+=`<tr class="fte-row-need"><td class="row-hdr" style="font-size:9px;color:var(--text3);font-weight:600">Need</td>`;
     for(let m=0;m<12;m++){
       const val=supNeeds[String(m)]!==undefined?supNeeds[String(m)]:'';
-      h+=`<td class="need-cell"><input type="number" min="0" step="0.5" value="${val}" oninput="saveNeed('__sup__',${m},${y},this.value)" placeholder="—"></td>`;
+      h+=`<td class="need-cell"><input type="number" min="0" step="0.5" value="${val}" onchange="saveSupervisorNeed(${m},${y},this.value)" onblur="saveSupervisorNeed(${m},${y},this.value)" placeholder="—"></td>`;
     }
     h+=`</tr>`;
 
@@ -2653,6 +2664,16 @@ function renderTurnaround(){
 
 // Debounce timer for need inputs
 const _needTimers={};
+const _supLastSave={};
+function saveSupervisorNeed(month,year,value){
+  const sk=`${year}-${month}-${value}`;const now=Date.now();if(_supLastSave[sk]&&now-_supLastSave[sk]<500)return;_supLastSave[sk]=now;
+  // Dedicated Supervisor persistence path → needs.<year>.__sup__.<month>
+  const y=String(year),m=String(month),v=parseFloat(value);
+  if(!FTE_DATA.needs)FTE_DATA.needs={};if(!FTE_DATA.needs[y])FTE_DATA.needs[y]={};if(!FTE_DATA.needs[y]['__sup__'])FTE_DATA.needs[y]['__sup__']={};
+  if(isNaN(v)||value==='')delete FTE_DATA.needs[y]['__sup__'][m];else FTE_DATA.needs[y]['__sup__'][m]=v;
+  _refreshTotalsOnly(year);
+  queueNeedCell('__sup__',month,year,value).catch(()=>{});
+}
 function saveNeed(terminal, month, year, value){
   // Update local data immediately so totals/gaps reflect new value right away
   const yStr=String(year);
