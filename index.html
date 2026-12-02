@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="employee-summary-theme">
 :root{--navy:#061B2C;--navy2:#0A304B;--navy3:#0D4568;--accent:#42B0D5;--accent2:#148AAE;--gold:#FF6441;--bg:#EDF3F7;--bg2:#fff;--bg3:#DFEAF0;--border:#D1E0E7;--border2:#ABC3CE;--text:#102A3A;--text2:#405C6B;--text3:#718995}.topbar{height:60px;background:#061728;border-bottom:1px solid #244359}.topbar:after{height:2px;background:linear-gradient(90deg,transparent,#42B0D5,#FF6441,transparent);animation:scan 5s linear infinite}@keyframes scan{from{transform:translateX(-20%)}to{transform:translateX(20%)}}.logo{gap:12px}.corp-lock{display:flex;align-items:center;gap:9px}.corp-lock b,.app-lock{color:#fff!important}.corp-lock small{display:block;color:#B6C8D3;font-size:6px;letter-spacing:.17em}.corp-sep{width:1px;height:31px;background:#315066}.app-lock{font-size:11px;font-weight:800;line-height:1.25;letter-spacing:.025em}.sidebar{background:linear-gradient(180deg,#061B2C,#082A42 62%,#051624)}.sb-item{color:rgba(220,240,245,.63)}.sb-item:hover{background:rgba(66,176,213,.1);color:#fff}.sb-item.active{background:linear-gradient(90deg,rgba(66,176,213,.25),rgba(66,176,213,.04));border-left-color:#42B0D5}.page-hdr{background:linear-gradient(90deg,#fff,#F5F9FB)}.page-hdr h2:before{content:"";display:inline-block;width:4px;height:18px;background:#42B0D5;border-radius:4px;margin-right:9px;vertical-align:-4px}.harbor-bg{position:absolute;right:210px;top:0;width:320px;height:60px;opacity:.6;pointer-events:none}.ship{animation:sail 15s ease-in-out infinite alternate}.hook{animation:hook 3.2s ease-in-out infinite}@keyframes sail{from{transform:translateX(-20px)}to{transform:translateX(35px)}}@keyframes hook{50%{transform:translateY(7px)}}.emp-summary-strip{display:flex;gap:8px;width:100%;padding:9px 0 0;order:10}.emp-sum{flex:1;min-width:120px;background:#fff;border:1px solid var(--border);border-radius:10px;padding:8px 11px;cursor:pointer;transition:.15s;box-shadow:0 3px 10px rgba(6,27,44,.05)}.emp-sum:hover{transform:translateY(-1px);border-color:#42B0D5}.emp-sum.on{background:#061B2C;color:#fff;border-color:#061B2C}.emp-sum span{display:block;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--text3);font-weight:700}.emp-sum.on span{color:#A9CBD7}.emp-sum b{font-size:19px;color:#061B2C}.emp-sum.on b{color:#fff}.emp-sum.warn b{color:#C2410C}.emp-sum.bad b{color:#B91C1C}.miss-badges{display:flex;flex-wrap:wrap;gap:3px;margin-top:3px}.miss-badge{font-size:8px;font-weight:700;padding:1px 5px;border-radius:8px;background:#FEF3C7;color:#92400E}.hist-badge{background:#E0F2FE;color:#075985}.bulk-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:12px 0}.bulk-summary>div{border:1px solid var(--border);border-radius:8px;padding:8px}.subtle{font-size:10px;color:var(--text3)}.btn.primary{background:linear-gradient(135deg,#42B0D5,#148AAE)}@media(max-width:1000px){.harbor-bg{display:none}.emp-summary-strip{flex-wrap:wrap}.emp-sum{flex:1 1 30%}}
 </style><style id="final-migration-layer">
@@ -2378,11 +2379,23 @@ async function saveFTEData(){
  finally{_firebasePending=Math.max(0,_firebasePending-1);if(_firebasePending===0)fbSaveState('saved');}
 }
 function queueNeedCell(terminal,month,year,value){
- _fteWriteChain=_fteWriteChain.then(()=>persistNeedCell(terminal,month,year,value)).catch(e=>{fbSaveState('error',e.message);toast('FTE SAVE FAILED — stop entry: '+e.message,'err');throw e;});return _fteWriteChain;
+ // Chain off the current tail but recover after each failure so a single
+ // bad write doesn't poison every subsequent save.
+ const next=_fteWriteChain
+   .then(()=>persistNeedCell(terminal,month,year,value))
+   .catch(e=>{fbSaveState('error',e.message);toast('FTE SAVE FAILED: '+e.message,'err');/* recover — do NOT rethrow */});
+ _fteWriteChain=next.catch(()=>{});   // keep _fteWriteChain always resolved
+ return next;
 }
 function queueReqSave(){
  const payload=JSON.parse(JSON.stringify(FTE_REQ_DATA));
- _reqWriteChain=_reqWriteChain.then(async()=>{_firebasePending++;fbSaveState('saving');try{const ref=db.collection('settings').doc('fte_required_data');await ref.set(payload);const c=await ref.get();if(!c.exists)throw new Error('fte_required_data missing after save');}finally{_firebasePending--;if(_firebasePending===0)fbSaveState('saved')}}).catch(e=>{fbSaveState('error',e.message);toast('FTE Required SAVE FAILED — stop entry: '+e.message,'err');throw e});return _reqWriteChain;
+ const next=_reqWriteChain.then(async()=>{
+   _firebasePending++;fbSaveState('saving');
+   try{const ref=db.collection('settings').doc('fte_required_data');await ref.set(payload);const c=await ref.get();if(!c.exists)throw new Error('fte_required_data missing after save');}
+   finally{_firebasePending--;if(_firebasePending===0)fbSaveState('saved')}
+ }).catch(e=>{fbSaveState('error',e.message);toast('FTE Required SAVE FAILED: '+e.message,'err');/* recover */});
+ _reqWriteChain=next.catch(()=>{});
+ return next;
 }
 async function flushFirebaseWrites(){await Promise.allSettled([_fteWriteChain,_reqWriteChain]);}
 
@@ -2666,7 +2679,7 @@ function renderTurnaround(){
 const _needTimers={};
 const _supLastSave={};
 function saveSupervisorNeed(month,year,value){
-  const sk=`${year}-${month}-${value}`;const now=Date.now();if(_supLastSave[sk]&&now-_supLastSave[sk]<500)return;_supLastSave[sk]=now;
+  const sk=`${year}-${month}`;const now=Date.now();if(_supLastSave[sk]&&now-_supLastSave[sk]<300)return;_supLastSave[sk]=now;
   // Dedicated Supervisor persistence path → needs.<year>.__sup__.<month>
   const y=String(year),m=String(month),v=parseFloat(value);
   if(!FTE_DATA.needs)FTE_DATA.needs={};if(!FTE_DATA.needs[y])FTE_DATA.needs[y]={};if(!FTE_DATA.needs[y]['__sup__'])FTE_DATA.needs[y]['__sup__']={};
@@ -4981,3 +4994,5 @@ renderPlanners=function(){
 async function repairImportedMigrationStatuses(){const list=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));if(!list.length)return;for(let i=0;i<list.length;i+=400){const batch=db.batch();list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{status:'active',exitDate:firebase.firestore.FieldValue.delete(),exitYear:firebase.firestore.FieldValue.delete(),exitReason:firebase.firestore.FieldValue.delete(),exitNotes:firebase.firestore.FieldValue.delete(),updatedAt:new Date().toISOString()}));await batch.commit()}await loadPlanners();renderPlanners()}
 const _finalLoadAll=loadAll;loadAll=async function(){await _finalLoadAll();await repairImportedMigrationStatuses();renderPlanners()}
 </script><script id="firebase-guard-v2">window.addEventListener('beforeunload',function(e){if(_firebasePending>0){e.preventDefault();e.returnValue='Wait for Firebase save confirmation before leaving.';return e.returnValue;}});</script></body></html>
+
+</body></html>
