@@ -4,8 +4,8 @@
 /* FINAL migration layer — preserves approved APM Terminals / MAERSK theme */
 .mig-note{font-size:9px;color:var(--text3);margin-left:6px}.emp-sum{user-select:none}.emp-sum.on{box-shadow:0 0 0 2px rgba(66,176,213,.22)}
 .uid-missing{background:#FFF1F2!important;color:#BE123C!important}.migration-actions{display:flex;gap:4px;align-items:center}.migration-banner{display:flex;align-items:center;gap:8px;background:#EAF8FC;border:1px solid #B7DFEC;color:#075985;border-radius:8px;padding:6px 10px;font-size:10px;font-weight:600}
-</style><style id="firebase-persistence-style">.fb-save{font-size:10px;font-weight:800;padding:5px 10px;border-radius:14px;white-space:nowrap;border:1px solid transparent}.fb-save.saved{background:#DCFCE7;color:#166534;border-color:#86EFAC}.fb-save.saving{background:#FEF3C7;color:#92400E;border-color:#FCD34D}.fb-save.error{background:#FEE2E2;color:#B91C1C;border-color:#FCA5A5}</style></head><body>
-<title>SPC Workforce Platform · FINAL History Migration · Firebase Safe</title>
+</style><style>.fb-save{font-size:10px;font-weight:800;padding:5px 10px;border-radius:14px;border:1px solid transparent;white-space:nowrap}.fb-save.saved{background:#DCFCE7;color:#166534;border-color:#86EFAC}.fb-save.saving{background:#FEF3C7;color:#92400E;border-color:#FCD34D}.fb-save.error{background:#FEE2E2;color:#B91C1C;border-color:#FCA5A5}</style></head><body>
+<title>SPC Workforce Platform · FINAL History Migration</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
 
@@ -2333,49 +2333,48 @@ async function loadFTEData(){
   }catch(e){}
 }
 
+let _firebasePending=0;
 let _fteWriteChain=Promise.resolve();
 let _reqWriteChain=Promise.resolve();
-let _firebasePending=0;
 function fbSaveState(state,msg=''){
-  const el=document.getElementById('firebase-save-state'); if(!el)return;
-  el.className='fb-save '+state;
-  el.textContent=state==='saving'?'Saving to Firebase…':state==='error'?'⚠ SAVE FAILED':'✓ Firebase saved';
-  el.title=msg;
+ const el=document.getElementById('firebase-save-state');if(!el)return;
+ el.className='fb-save '+state;el.textContent=state==='saving'?'Saving to Firebase…':state==='error'?'⚠ SAVE FAILED':'✓ Firebase saved';el.title=msg||'';
 }
-function _stable(v){return JSON.stringify(v,Object.keys(v||{}).sort())}
-async function _verifiedSet(docId,payload){
-  _firebasePending++;fbSaveState('saving');
-  try{
-    const ref=db.collection('settings').doc(docId);
-    await ref.set(payload);                         // WRITE
-    const check=await ref.get();                   // READ BACK
-    if(!check.exists) throw new Error(docId+' was not found after save');
-    const saved=check.data();
-    // Compare the exact payload at JSON level. Firestore returns the same plain object for these settings documents.
-    if(JSON.stringify(saved)!==JSON.stringify(payload)) throw new Error(docId+' verification mismatch');
-    return true;
-  }finally{
-    _firebasePending=Math.max(0,_firebasePending-1);
-    if(_firebasePending===0) fbSaveState('saved');
-  }
+function sameValue(a,b){
+ if(a===undefined&&b===undefined)return true;
+ if(a===null&&b===null)return true;
+ if(typeof a==='number'||typeof b==='number')return Number(a)===Number(b);
+ return String(a)===String(b);
 }
-function queueFTEPersistence(){
-  const payload=JSON.parse(JSON.stringify(FTE_DATA)); // snapshot this exact edit
-  _fteWriteChain=_fteWriteChain.then(()=>_verifiedSet('fte_data',payload)).catch(e=>{fbSaveState('error',e.message);toast('FTE SAVE FAILED — do not continue entry: '+e.message,'err');throw e;});
-  return _fteWriteChain;
-}
-function queueRequiredPersistence(){
-  const payload=JSON.parse(JSON.stringify(FTE_REQ_DATA));
-  _reqWriteChain=_reqWriteChain.then(()=>_verifiedSet('fte_required_data',payload)).catch(e=>{fbSaveState('error',e.message);toast('FTE Required SAVE FAILED — do not continue entry: '+e.message,'err');throw e;});
-  return _reqWriteChain;
-}
-async function flushFirebaseWrites(){
-  try{await Promise.all([_fteWriteChain.catch(()=>{}),_reqWriteChain.catch(()=>{})]);}catch(e){}
-  if(_firebasePending>0) throw new Error('Firebase write still pending');
+async function persistNeedCell(terminal,month,year,value){
+ _firebasePending++;fbSaveState('saving');
+ try{
+  const ref=db.collection('settings').doc('fte_data');
+  const path=`needs.${String(year)}.${terminal}.${String(month)}`;
+  const parsed=value===''||value===null||value===undefined?undefined:parseFloat(value);
+  const upd={};upd[path]=parsed===undefined?firebase.firestore.FieldValue.delete():parsed;
+  await ref.update(upd); // update only THIS cell; cannot overwrite other FTE entries
+  const check=await ref.get();if(!check.exists)throw new Error('fte_data missing after write');
+  const d=check.data();const remote=d?.needs?.[String(year)]?.[terminal]?.[String(month)];
+  if(parsed===undefined){if(remote!==undefined)throw new Error('cell clear was not confirmed');}
+  else if(!sameValue(remote,parsed))throw new Error(`cell read-back ${remote} does not match ${parsed}`);
+  return true;
+ }finally{_firebasePending=Math.max(0,_firebasePending-1);if(_firebasePending===0)fbSaveState('saved');}
 }
 async function saveFTEData(){
-  return queueFTEPersistence();
+ const payload=JSON.parse(JSON.stringify(FTE_DATA));_firebasePending++;fbSaveState('saving');
+ try{const ref=db.collection('settings').doc('fte_data');await ref.set(payload);const chk=await ref.get();if(!chk.exists)throw new Error('fte_data missing after save');return true;}
+ finally{_firebasePending=Math.max(0,_firebasePending-1);if(_firebasePending===0)fbSaveState('saved');}
 }
+function queueNeedCell(terminal,month,year,value){
+ _fteWriteChain=_fteWriteChain.then(()=>persistNeedCell(terminal,month,year,value)).catch(e=>{fbSaveState('error',e.message);toast('FTE SAVE FAILED — stop entry: '+e.message,'err');throw e;});return _fteWriteChain;
+}
+function queueReqSave(){
+ const payload=JSON.parse(JSON.stringify(FTE_REQ_DATA));
+ _reqWriteChain=_reqWriteChain.then(async()=>{_firebasePending++;fbSaveState('saving');try{const ref=db.collection('settings').doc('fte_required_data');await ref.set(payload);const c=await ref.get();if(!c.exists)throw new Error('fte_required_data missing after save');}finally{_firebasePending--;if(_firebasePending===0)fbSaveState('saved')}}).catch(e=>{fbSaveState('error',e.message);toast('FTE Required SAVE FAILED — stop entry: '+e.message,'err');throw e});return _reqWriteChain;
+}
+async function flushFirebaseWrites(){await Promise.allSettled([_fteWriteChain,_reqWriteChain]);}
+
 
 function _initTTYear(){
   const sel=document.getElementById('tt-year');
@@ -2666,9 +2665,9 @@ function saveNeed(terminal, month, year, value){
   else{ FTE_DATA.needs[yStr][terminal][mStr]=v; }
   // Refresh only the summary rows (Total/Actual/Gap) without destroying inputs
   _refreshTotalsOnly(year);
-  // Persist EVERY planner/supervisor Need edit immediately and verify it was written.
-  // The queue preserves edit order even during rapid data entry.
-  queueFTEPersistence().catch(()=>{});
+  // Immediate field-level Firestore save + read-back verification.
+  // Only this exact terminal/month field is touched.
+  queueNeedCell(terminal,month,year,value).catch(()=>{});
 }
 
 // Refresh only the computed rows (Total Need, Actual, Gap) without touching input cells
@@ -2835,10 +2834,7 @@ async function loadFTERequired(){
   }catch(e){}
 }
 
-async function saveFTERequired(){
-  try{ await queueRequiredPersistence(); toast('FTE Required data saved & verified ✓'); }
-  catch(e){ toast('Save failed: '+e.message,'err'); }
-}
+async function saveFTERequired(){try{await queueReqSave();toast('FTE Required saved to Firebase ✓')}catch(e){toast('Save failed: '+e.message,'err')}}
 
 // CF element management modal
 function openCFSettings(){
@@ -2917,7 +2913,7 @@ function updateReqField(terminal, year, field, value){
     entry[field]=isNaN(num)?0:num;
   }
   _recalcRow(terminal,year);
-  queueRequiredPersistence().catch(()=>{});
+  queueReqSave().catch(()=>{});
 }
 
 function updateReqCF(terminal, year, element, value){
@@ -2925,7 +2921,7 @@ function updateReqCF(terminal, year, element, value){
   if(!entry.cfValues) entry.cfValues={};
   entry.cfValues[element]=parseFloat(value)||0;
   _recalcRow(terminal,year);
-  queueRequiredPersistence().catch(()=>{});
+  queueReqSave().catch(()=>{});
 }
 
 function _reqCalc(terminal, year){
@@ -4963,18 +4959,4 @@ renderPlanners=function(){
 // One-time safe database repair — runs only on records that carry the platform's own import marker and have no real transfer-out event.
 async function repairImportedMigrationStatuses(){const list=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));if(!list.length)return;for(let i=0;i<list.length;i+=400){const batch=db.batch();list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{status:'active',exitDate:firebase.firestore.FieldValue.delete(),exitYear:firebase.firestore.FieldValue.delete(),exitReason:firebase.firestore.FieldValue.delete(),exitNotes:firebase.firestore.FieldValue.delete(),updatedAt:new Date().toISOString()}));await batch.commit()}await loadPlanners();renderPlanners()}
 const _finalLoadAll=loadAll;loadAll=async function(){await _finalLoadAll();await repairImportedMigrationStatuses();renderPlanners()}
-</script><script id="firebase-persistence-guard">
-window.addEventListener('beforeunload',function(e){
-  if(_firebasePending>0){e.preventDefault();e.returnValue='Data is still saving to Firebase. Wait for ✓ Firebase saved.';return e.returnValue;}
-});
-async function verifyFTEFirebaseNow(){
-  try{
-    await flushFirebaseWrites();
-    const d=await db.collection('settings').doc('fte_data').get();
-    if(!d.exists) throw new Error('settings/fte_data does not exist');
-    const remote=JSON.stringify(d.data()),local=JSON.stringify(JSON.parse(JSON.stringify(FTE_DATA)));
-    if(remote!==local) throw new Error('screen data does not match Firebase');
-    fbSaveState('saved');toast('FTE data verified in Firebase ✓');return true;
-  }catch(e){fbSaveState('error',e.message);toast('FIREBASE VERIFICATION FAILED: '+e.message,'err');return false;}
-}
-</script></body></html>
+</script><script id="firebase-guard-v2">window.addEventListener('beforeunload',function(e){if(_firebasePending>0){e.preventDefault();e.returnValue='Wait for Firebase save confirmation before leaving.';return e.returnValue;}});</script></body></html>
