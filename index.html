@@ -1,106 +1,66 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><script>function brandFallback(img){img.style.display="none";var f=img.nextElementSibling;if(f)f.style.display="inline-flex";}</script>
-<style id="v2-style">
-/* ═══ V2 DESIGN — APM Terminals / Maersk palette (layout and naming unchanged) ═══ */
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="vessel-operations-theme">
+/* ═══════════════════════════════════════════════
+   VESSEL OPERATIONS PLANNING THEME
+   Visual layer only: no Firebase or business logic changes.
+═══════════════════════════════════════════════ */
 :root{
-  --navy:#00243D;--navy2:#0A3050;--navy3:#123E62;--navy4:#1C4E78;
-  --accent:#42B0D5;--accent2:#1A8FBF;--gold2:#FF8A5B;--gold:#FF6441;
-  --bg:#F3F6FA;--bg2:#FFFFFF;--bg3:#E6EEF6;
-  --text:#0B2239;--text2:#2B4560;--text3:#6B8299;
-  --border:#D6E1EC;--border2:#BCCCDC;--r:8px;--r2:14px;
+ --navy:#031D31;--navy2:#063452;--navy3:#0B4568;--navy4:#12658C;
+ --accent:#00B7C7;--accent2:#008FA3;--gold:#FFB547;--gold2:#FFCF70;
+ --bg:#EAF1F5;--bg2:#FFFFFF;--bg3:#DCE8EE;
+ --text:#102A3A;--text2:#405C6B;--text3:#718995;
+ --border:#CDDDE4;--border2:#ABC3CE;--r:7px;--r2:13px;
+ --sea:#00B7C7;--deep:#031D31;--crane:#FFB547;--signal:#6BE8D7;
 }
-html,body{font-family:'Segoe UI','Inter',system-ui,sans-serif}
-#loginScreen{background:radial-gradient(1200px 600px at 20% -10%,rgba(66,176,213,.35),transparent 60%),linear-gradient(160deg,#001A2E 0%,#00243D 55%,#06375C 100%)}
-.login-box::before{background:linear-gradient(90deg,#42B0D5,#1A8FBF,#FF6441)}
-.login-brands{display:flex;align-items:center;justify-content:center;gap:14px;margin-bottom:18px}
-.topbar{background:linear-gradient(90deg,#001A2E 0%,#00243D 55%,#0A3050 100%);border-bottom:1px solid rgba(66,176,213,.25);height:58px}
-.topbar::after{background:linear-gradient(90deg,transparent,rgba(66,176,213,.6),rgba(255,100,65,.4),transparent)}
-.logo{gap:12px}.logo .app-name{font-size:15px}.logo .app-name span{color:#42B0D5}
-.brand-logo{display:inline-flex;align-items:center}
-.brand-logo img{height:30px;max-width:150px;object-fit:contain;display:block}
-.brand-fb{align-items:center;gap:7px}
-.apm-word{font-size:14px;letter-spacing:.08em;color:#fff;font-weight:400}.apm-word b{font-weight:900;color:#FF6441}
-.apm-word.dark{color:#00243D}
-.mk-word{font-size:12px;font-weight:800;letter-spacing:.18em;color:#fff}.mk-word.dark{color:#00243D}
-.brand-sep{width:1px;height:26px;background:rgba(255,255,255,.18)}.brand-sep.dark{background:#D6E1EC}
-.sidebar{background:linear-gradient(180deg,#001A2E 0%,#00243D 60%,#001A2E 100%);border-right:1px solid rgba(66,176,213,.15)}
-.sb-lbl{color:rgba(66,176,213,.55)}
-.sb-item{color:rgba(205,225,240,.62)}
-.sb-item:hover{background:rgba(66,176,213,.10);color:#fff}
-.sb-item.active{background:linear-gradient(90deg,rgba(66,176,213,.25),rgba(66,176,213,.05));border-left:3px solid #42B0D5}
-.sb-alerts{background:rgba(255,100,65,.08);border:1px solid rgba(255,100,65,.22)}
-.alert-badge{margin-left:auto;min-width:20px;height:18px;padding:0 6px;border-radius:9px;background:#FF6441;color:#fff;font-size:10px;font-weight:700;align-items:center;justify-content:center}
-.page-hdr{border-bottom:1px solid var(--border);box-shadow:0 1px 0 rgba(0,36,61,.04);padding:14px 22px}
-.page-hdr h2{font-size:16px;font-weight:800;letter-spacing:-.01em;flex:0 0 auto}
-.btn{border-radius:8px}
-.btn.primary{background:linear-gradient(135deg,#42B0D5,#1A8FBF);border-color:#1A8FBF;box-shadow:0 2px 8px rgba(26,143,191,.3)}
-.btn.primary:hover{background:linear-gradient(135deg,#1A8FBF,#0E6E99)}
-select:focus,input:focus{border-color:#42B0D5;box-shadow:0 0 0 3px rgba(66,176,213,.15)}
-table th{background:#F0F5FA;color:var(--text2)}
-.subtle{font-size:10.5px;color:var(--text3)}
-.mono{font-family:Consolas,monospace;font-weight:700;color:var(--accent2)}
-.num{text-align:center}.strong{font-weight:800}
-/* KPI cards */
-.kpi-row{display:flex;gap:12px;padding:14px 22px;flex-wrap:wrap;flex-shrink:0}
-.kpi{flex:1;min-width:150px;background:#fff;border:1px solid var(--border);border-radius:14px;padding:12px 16px;box-shadow:0 6px 18px rgba(0,36,61,.06);position:relative;overflow:hidden}
-.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(#42B0D5,#1A8FBF)}
-.kpi span{display:block;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text3)}
-.kpi b{display:block;font-size:22px;font-weight:800;color:var(--navy);margin-top:4px}
-.kpi.wide{flex:3}
-.period-pill{background:#E8F5FB;color:#0E6E99;border:1px solid #BFE3F2;border-radius:20px;padding:4px 12px;font-size:11px;font-weight:600}
-/* Payroll */
-.pay-tabs{display:flex;gap:4px;padding:0 22px;background:#fff;border-bottom:1px solid var(--border);flex-shrink:0}
-.pay-panel{flex:1;overflow:hidden;flex-direction:column}
-#paypanel-ta[style*="block"],#paypanel-ph[style*="block"]{display:flex!important}
-.pay-tbl th{font-size:10px;white-space:nowrap;position:sticky;top:0;z-index:2}
-.pay-tbl td{font-size:11px;padding:6px 8px;border-bottom:1px solid #EEF3F8}
-.pay-tbl tr:hover td{background:#F7FBFE}
-.row-reopen td{background:#FFF7ED!important}
-.done-btn{border:1px solid var(--border2);background:#fff;color:var(--text2);border-radius:6px;padding:4px 10px;font-size:10px;font-weight:700;cursor:pointer}
-.done-btn.done{background:#DCFCE7;color:#166534;border-color:#86EFAC}
-.done-btn.blocked{background:#FEF2F2;color:#B91C1C;border-color:#FCA5A5;cursor:not-allowed}
-.chip{display:inline-block;background:#E8F5FB;color:#0E6E99;border-radius:12px;padding:2px 8px;font-size:10px;font-weight:600;margin:1px}
-.chip.warn{background:#FFF3E8;color:#B4530F}
-/* Alerts */
-.achips{display:flex;gap:6px;flex-wrap:wrap;padding:0 22px 10px;flex-shrink:0}
-.achip{border:1px solid var(--border2);background:#fff;border-radius:20px;padding:5px 12px;font-size:11px;cursor:pointer;color:var(--text2);font-family:inherit}
-.achip b{margin-left:4px;color:var(--navy)}
-.achip.on{background:#00243D;color:#fff;border-color:#00243D}.achip.on b{color:#42B0D5}
-.alerts-list{flex:1;overflow:auto;padding:0 22px 22px}
-.alert-row{display:grid;grid-template-columns:130px 1fr auto;gap:14px;align-items:center;background:#fff;border:1px solid var(--border);border-left:4px solid #F5A623;border-radius:10px;padding:10px 14px;margin-bottom:8px;box-shadow:0 2px 8px rgba(0,36,61,.04)}
-.alert-row.high{border-left-color:#E8433A}
-.alert-type{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--text3)}
-.alert-msg{font-size:12px;line-height:1.5}
-.alert-act{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-.empty-ok{background:#fff;border:1px dashed var(--border2);border-radius:14px;padding:40px;text-align:center;color:#166534;font-weight:700;font-size:14px}
-/* Import */
-.imp-warn{background:#FFF7ED;border:1px solid #FED7AA;color:#9A3412;border-radius:8px;padding:8px 12px;margin-top:8px;font-size:11px;line-height:1.6}
-.src-tag{font-size:8.5px;font-weight:800;letter-spacing:.05em;padding:1px 5px;border-radius:4px;background:#E6EEF6;color:#2B4560}
-.src-tag.man{background:#FFEDD5;color:#C2410C}
-/* Roster codes */
-.sABS{background:#E8433A!important;color:#fff!important}
-.sSD{background:#7F1D1D!important;color:#fff!important}
-.sLTI{background:#9A3412;color:#fff}
-.sCSL{background:#9966FF;color:#fff}
-.mod-T{box-shadow:inset 0 -3px 0 #8B5CF6}
-.cx-badge{font-size:8px;color:#1A8FBF;font-weight:900;vertical-align:super;margin-left:1px;cursor:help}
-.cx-badge.miss{color:#E8433A}
-.man-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:#FF6441;vertical-align:top;margin-left:1px}
-/* Hiring effort */
-.he-card{background:#fff;border:1px solid var(--border);border-radius:16px;margin:16px 22px;padding:16px 18px;box-shadow:0 8px 24px rgba(0,36,61,.06)}
-.he-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
-.he-title{font-size:14px;font-weight:800;color:var(--navy)}
-.seg{display:inline-flex;background:#E6EEF6;border-radius:10px;padding:3px}
-.seg button{border:none;background:transparent;padding:5px 14px;border-radius:8px;font-size:11px;font-weight:600;color:var(--text2);cursor:pointer;font-family:inherit}
-.seg button.on{background:#00243D;color:#fff}
-.he-grid{display:grid;grid-template-columns:1.3fr 1fr;gap:16px;align-items:start}
-.he-chart{height:250px;position:relative}
-.he-table table td,.he-table table th{padding:6px 8px;font-size:11px;border-bottom:1px solid #EEF3F8}
-@media(max-width:1100px){.he-grid{grid-template-columns:1fr}.brand-logo.mk{display:none}}
-#page-hiring{overflow:auto}
-
+html,body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg)}
+body:before{content:"";position:fixed;inset:56px 0 0 214px;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(3,29,49,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(3,29,49,.028) 1px,transparent 1px);background-size:32px 32px}
+.topbar{height:64px;background:linear-gradient(100deg,#021624 0%,#052F4A 55%,#063E5C 100%);box-shadow:0 6px 24px rgba(0,20,35,.28);border-bottom:1px solid rgba(0,183,199,.35);overflow:hidden}
+.topbar:after{height:2px;background:linear-gradient(90deg,transparent,#00B7C7 20%,#6BE8D7 50%,#FFB547 80%,transparent);animation:harborScan 5s linear infinite}
+.logo{gap:9px}.logo-icon{background:linear-gradient(145deg,#00B7C7,#056584);box-shadow:0 0 18px rgba(0,183,199,.45)}
+.logo:after{content:"VESSEL OPERATIONS PLANNING";font-size:7.5px;letter-spacing:.18em;color:rgba(255,255,255,.48);margin-left:7px;border-left:1px solid rgba(255,255,255,.2);padding-left:12px}
+.harbor-strip{position:absolute;inset:0 230px 0 auto;width:370px;pointer-events:none;opacity:.72}
+.harbor-strip svg{width:100%;height:64px;display:block}
+.vessel-unit{animation:vesselMove 18s ease-in-out infinite alternate}.crane-hook{animation:hookMove 3.8s ease-in-out infinite}.radar-pulse{transform-origin:center;animation:radarPulse 2.8s ease-out infinite}
+@keyframes vesselMove{from{transform:translateX(-22px)}to{transform:translateX(42px)}}
+@keyframes hookMove{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+@keyframes radarPulse{0%{opacity:.7;transform:scale(.3)}100%{opacity:0;transform:scale(1.7)}}
+@keyframes harborScan{from{transform:translateX(-25%)}to{transform:translateX(25%)}}
+.sidebar{background:linear-gradient(180deg,#031D31,#052C45 58%,#021624);border-right:1px solid rgba(0,183,199,.22);box-shadow:6px 0 20px rgba(0,24,40,.12)}
+.sb-lbl{color:rgba(107,232,215,.48)}.sb-item{color:rgba(214,237,240,.62)}
+.sb-item:hover{background:rgba(0,183,199,.11);color:#fff;transform:translateX(2px)}
+.sb-item.active{background:linear-gradient(90deg,rgba(0,183,199,.25),rgba(0,183,199,.04));border-left:3px solid #00D1C1;box-shadow:inset 0 0 22px rgba(0,183,199,.08)}
+.page{position:relative;z-index:1}.page-hdr{min-height:59px;background:linear-gradient(90deg,#fff 0%,#F2F8FA 100%);border-bottom:1px solid var(--border);box-shadow:0 3px 14px rgba(3,29,49,.07);padding:11px 20px}
+.page-hdr h2{font-size:16px;letter-spacing:-.02em;color:#031D31}.page-hdr h2:before{content:"";display:inline-block;width:4px;height:20px;border-radius:4px;background:linear-gradient(#00B7C7,#008FA3);vertical-align:-5px;margin-right:10px;box-shadow:0 0 10px rgba(0,183,199,.35)}
+.ops-context{display:flex;align-items:center;gap:8px;margin-left:4px;font-size:9px;text-transform:uppercase;letter-spacing:.11em;color:var(--text3)}
+.ops-live{width:7px;height:7px;border-radius:50%;background:#20D6A4;box-shadow:0 0 0 4px rgba(32,214,164,.14);animation:livePulse 1.8s ease-out infinite}
+@keyframes livePulse{0%,100%{box-shadow:0 0 0 3px rgba(32,214,164,.15)}50%{box-shadow:0 0 0 7px rgba(32,214,164,0)}}
+.btn{border-radius:8px;transition:.18s ease}.btn:hover{transform:translateY(-1px);box-shadow:0 5px 13px rgba(3,29,49,.12)}
+.btn.primary{background:linear-gradient(135deg,#00B7C7,#00869B);border-color:#00869B;box-shadow:0 4px 13px rgba(0,143,163,.25)}
+.btn.primary:hover{background:linear-gradient(135deg,#00C9D8,#007D91)}
+select,input[type=text],input[type=date],input[type=email],input[type=tel]{border-radius:8px;background:#FBFDFE}
+select:focus,input:focus{border-color:#00B7C7;box-shadow:0 0 0 3px rgba(0,183,199,.12)}
+.tbl-wrap{background:#fff}table th{background:linear-gradient(180deg,#EDF5F8,#E3EEF2);color:#17394B;letter-spacing:.025em}table td{transition:background .12s}table tbody tr:hover td{background:#F2FAFB}
+.stats-bar{background:linear-gradient(90deg,#031D31,#063E5C);color:#fff;border:none;box-shadow:0 8px 26px rgba(3,29,49,.2)}
+.stats-bar .stat,.stats-bar .stat b{color:#fff}
+.registry-card,.fte-card,.wl-card,.dash-card{border:1px solid rgba(171,195,206,.75);box-shadow:0 8px 24px rgba(3,29,49,.07);border-radius:13px;overflow:hidden}
+.registry-card:hover,.fte-card:hover,.wl-card:hover{box-shadow:0 11px 30px rgba(3,29,49,.11)}
+.roster-wrap{background:#DCE8EE}.roster-table td{background:#fff}.roster-table .ph-cell{background:linear-gradient(135deg,#FFF7DF,#FFF0BF)}
+.sp{box-shadow:0 2px 6px rgba(3,29,49,.12);transition:.15s ease}.sp:hover{transform:scale(1.06);box-shadow:0 4px 10px rgba(3,29,49,.18)}
+.year-tabs,.decision-tabs{background:#F7FAFC}.year-tab.active,.decision-tab.active{background:linear-gradient(135deg,#00B7C7,#008FA3)}
+.chart-wrap,canvas{filter:saturate(1.08)}
+.modal{border:1px solid rgba(0,183,199,.25);box-shadow:0 28px 80px rgba(0,20,35,.35);border-radius:16px}.modal h3{color:#031D31}
+.login-box{border:1px solid rgba(0,183,199,.25);box-shadow:0 30px 90px rgba(0,15,28,.48)}
+#loginScreen{background:radial-gradient(circle at 20% 20%,rgba(0,183,199,.2),transparent 38%),radial-gradient(circle at 80% 75%,rgba(255,181,71,.12),transparent 34%),linear-gradient(145deg,#011522,#03273D 55%,#06425E)}
+.login-box:after{content:"TERMINAL WORKFORCE CONTROL";display:block;margin-top:12px;font-size:8px;letter-spacing:.18em;color:#7694A4}
+/* Operational page watermark motifs */
+.page:after{content:"";position:absolute;right:24px;bottom:18px;width:170px;height:72px;opacity:.025;pointer-events:none;background:repeating-linear-gradient(90deg,#031D31 0 14px,transparent 14px 18px);clip-path:polygon(0 60%,12% 60%,15% 30%,18% 60%,32% 60%,35% 20%,38% 60%,53% 60%,56% 35%,59% 60%,100% 60%,94% 100%,8% 100%)}
+/* containers in FTE and workload tables */
+.fte-gap-pos{background:#E4F8F3!important;color:#087864!important}.fte-gap-neg{background:#FFECEE!important;color:#B52D3C!important}
+.wl-ratio-bar{background:linear-gradient(90deg,#00B7C7,#20D6A4)}.wl-ratio-bar.over{background:linear-gradient(90deg,#FFB547,#E8433A)}
+@media(max-width:1050px){.harbor-strip{display:none}.logo:after{display:none}}
 </style>
+<meta name="spc-build" content="V2-VesselOperations-DateSafe">
 </head><body>
-<title>SPC Workforce Platform</title>
+<title>SPC Workforce Platform · Vessel Operations Planning</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
 
@@ -516,7 +476,7 @@ tbody tr:hover td{background:var(--bg3)}
 <!-- LOGIN -->
 <div id="loginScreen">
   <div class="login-box">
-    <div class="login-brands"><span class="brand-logo apm"><img src="apm-terminals-logo.png" alt="APM Terminals" onerror="brandFallback(this)"><span class="brand-fb" style="display:none"><span class="apm-word dark"><b>APM</b> TERMINALS</span></span></span><span class="brand-sep dark"></span><span class="brand-logo mk"><img src="maersk-logo.png" alt="Maersk" onerror="brandFallback(this)"><span class="brand-fb" style="display:none"><svg width="22" height="22" viewBox="0 0 24 24"><rect width="24" height="24" rx="3" fill="#42B0D5"/><polygon points="12.00,2.00 13.69,8.49 19.82,5.77 15.80,11.13 21.75,14.23 15.05,14.43 16.34,21.01 12.00,15.90 7.66,21.01 8.95,14.43 2.25,14.23 8.20,11.13 4.18,5.77 10.31,8.49" fill="#fff"/></svg><span class="mk-word dark">MAERSK</span></span></span></div><div class="login-logo">SPC · Operations</div>
+    <div class="login-logo"><div class="login-logo-icon"><svg width="18" height="18" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3" height="6" rx="1" fill="var(--accent)"/><rect x="6" y="5" width="3" height="10" rx="1" fill="var(--gold2)"/><rect x="11" y="2" width="3" height="13" rx="1" fill="rgba(255,255,255,.7)"/></svg></div>SPC · Operations</div>
     <h1>Workforce Platform</h1>
     <p>Sign in to continue</p>
     <input type="email" id="l-email" placeholder="Email address" autocomplete="email">
@@ -529,7 +489,13 @@ tbody tr:hover td{background:var(--bg3)}
 <div class="app" id="mainApp" style="display:none">
   <!-- TOPBAR -->
   <div class="topbar">
-    <div class="logo"><span class="brand-logo apm"><img src="apm-terminals-logo.png" alt="APM Terminals" onerror="brandFallback(this)"><span class="brand-fb" style="display:none"><span class="apm-word"><b>APM</b> TERMINALS</span></span></span><span class="brand-sep"></span><span class="app-name">SPC <span>Workforce</span></span><span class="topbar-tag">Operations</span><span class="brand-sep"></span><span class="brand-logo mk"><img src="maersk-logo.png" alt="Maersk" onerror="brandFallback(this)"><span class="brand-fb" style="display:none"><svg width="22" height="22" viewBox="0 0 24 24"><rect width="24" height="24" rx="3" fill="#42B0D5"/><polygon points="12.00,2.00 13.69,8.49 19.82,5.77 15.80,11.13 21.75,14.23 15.05,14.43 16.34,21.01 12.00,15.90 7.66,21.01 8.95,14.43 2.25,14.23 8.20,11.13 4.18,5.77 10.31,8.49" fill="#fff"/></svg><span class="mk-word">MAERSK</span></span></span></div>
+    <div class="logo"><div class="logo-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3" height="6" rx="1" fill="var(--accent)"/><rect x="6" y="5" width="3" height="10" rx="1" fill="var(--gold2)"/><rect x="11" y="2" width="3" height="13" rx="1" fill="rgba(255,255,255,.7)"/></svg></div>SPC <span>Workforce</span><span class="topbar-tag">Operations</span></div>
+    <div class="harbor-strip" aria-hidden="true"><svg viewBox="0 0 370 64" fill="none">
+<path d="M0 50 Q35 46 70 50 T140 50 T210 50 T280 50 T370 50" stroke="#00B7C7" stroke-opacity=".35"/>
+<g stroke="#6BE8D7" stroke-opacity=".32" stroke-width="2"><path d="M28 50V17H55L45 28H31"/><path d="M55 17L77 50"/><path d="M105 50V11H136L125 23H108"/><path d="M136 11L160 50"/></g>
+<g class="crane-hook" stroke="#FFB547" stroke-opacity=".65"><path d="M43 28V39"/><path d="M43 39h5"/><path d="M123 23V38"/><path d="M123 38h5"/></g>
+<g class="vessel-unit"><path d="M176 44h126l-12 11h-99z" fill="#8ECFE2" fill-opacity=".28" stroke="#8ECFE2" stroke-opacity=".7"/><rect x="196" y="29" width="19" height="13" rx="1" fill="#FFB547" fill-opacity=".55"/><rect x="217" y="29" width="19" height="13" rx="1" fill="#00B7C7" fill-opacity=".6"/><rect x="238" y="29" width="19" height="13" rx="1" fill="#FF6441" fill-opacity=".48"/><rect x="259" y="29" width="19" height="13" rx="1" fill="#6BE8D7" fill-opacity=".55"/><path d="M284 42V20h13l9 22" stroke="#D7F3F4" stroke-opacity=".55"/></g>
+<circle class="radar-pulse" cx="336" cy="30" r="11" stroke="#6BE8D7"/><circle cx="336" cy="30" r="3" fill="#6BE8D7"/></svg></div>
     <div class="topbar-right">
       <span style="font-size:10px;color:#4A6A8A" id="top-user"></span>
       <button class="btn navy sm" onclick="doLogout()">Sign out</button>
@@ -539,12 +505,6 @@ tbody tr:hover td{background:var(--bg3)}
   <div class="shell">
     <!-- SIDEBAR -->
     <nav class="sidebar">
-      <div class="sb-section">
-        <div class="sb-item sb-alerts" id="nav-alerts" onclick="showPage('alerts')">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          Alerts <span id="alert-badge" class="alert-badge" style="display:none">0</span>
-        </div>
-      </div>
       <div class="sb-section">
         <div class="sb-lbl">Roster</div>
         <div class="sb-item active" id="nav-planners" onclick="showPage('planners')">
@@ -853,13 +813,13 @@ tbody tr:hover td{background:var(--bg3)}
           <select id="lv-year" onchange="renderLeaves()" style="width:80px">
             <option>2024</option><option>2025</option><option selected>2026</option>
           </select>
-          <input type="text" id="lv-search" placeholder="Search…" oninput="renderLeaves()" style="width:150px"><span class="subtle" style="margin-left:auto">1.75 d/month · 22.5/12 from the month after 5 years · oldest leave used first · each month expires after 3 years</span>
+          <input type="text" id="lv-search" placeholder="Search…" oninput="renderLeaves()" style="width:150px">
         </div>
         <div class="tbl-wrap">
           <table>
             <thead><tr>
               <th>Name</th><th>UID</th><th>Position</th><th>Hire Date</th>
-              <th>Accrued (YTD)</th><th>Taken CAL/EL</th><th>Expired</th><th>Balance — Year to Date</th><th>Balance — Entire Year</th><th>Expiring next month</th><th>CP Balance</th>
+              <th>Entitlement</th><th>YTD Accrued</th><th>Taken (CAL/EL)</th><th>Balance</th>
             </tr></thead>
             <tbody id="lv-tbody"></tbody>
           </table>
@@ -869,43 +829,48 @@ tbody tr:hover td{background:var(--bg3)}
       <!-- ══ PAYROLL PAGE ══ -->
       <div class="page" id="page-payroll">
         <div class="page-hdr">
-          <h2>Payroll</h2>
+          <h2>Payroll Summary</h2>
           <div class="filter-bar">
             <select id="pay-year" onchange="renderPayroll()"></select>
-            <select id="pay-month" onchange="renderPayroll()"></select>
-            <span id="pay-period-label" class="period-pill"></span>
-          </div>
-          <button class="btn primary sm" style="margin-left:auto" onclick="exportPayrollWorkbook()">⬇ Export Payroll (Excel)</button>
-        </div>
-        <div class="pay-tabs">
-          <button class="htab active" id="paytab-ta" onclick="setPayrollTab('ta')">T&amp;A SPC</button>
-          <button class="htab" id="paytab-ph" onclick="setPayrollTab('ph')">Worked Public Holidays</button>
-        </div>
-        <div class="pay-panel" id="paypanel-ta">
-          <div class="kpi-row" id="pay-kpis"></div>
-          <div class="tbl-wrap" style="overflow:auto">
-            <table id="payroll-table" class="pay-tbl"><thead><tr>
-              <th>ID</th><th>Full Name</th><th>Department</th><th>Category</th><th>Position</th><th>Employee Status</th>
-              <th>Effective WD</th><th>AL</th><th>ML, DL, BL, CSL</th><th>S.L</th><th>LTI</th><th>Suspension</th><th>Injustified Absence</th><th>Mission, Travel</th><th>Public Holiday</th><th>Off</th><th>Total days</th><th>Late Hours</th><th>Sick Leave Payment Decision</th><th>Please confirm</th>
-            </tr></thead><tbody id="payroll-tbody"></tbody></table>
-          </div>
-        </div>
-        <div class="pay-panel" id="paypanel-ph" style="display:none">
-          <div class="kpi-row" id="ph-kpis"></div>
-          <div class="tbl-wrap" style="overflow:auto">
-            <table class="pay-tbl"><thead><tr><th>ID</th><th>Full Name</th><th>Position</th><th>Department</th><th>Public Holiday</th><th>Worked Hours</th></tr></thead>
-            <tbody id="payroll-ph-body"></tbody></table>
+            <select id="pay-period" onchange="renderPayroll()">
+              <option value="year">Full Year</option>
+              <option value="period">Payroll Period (18→17)</option>
+            </select>
+            <select id="pay-month" onchange="renderPayroll()" style="display:none">
+              <option value="1">Jan 18 → Feb 17</option>
+              <option value="2">Feb 18 → Mar 17</option>
+              <option value="3">Mar 18 → Apr 17</option>
+              <option value="4">Apr 18 → May 17</option>
+              <option value="5">May 18 → Jun 17</option>
+              <option value="6">Jun 18 → Jul 17</option>
+              <option value="7">Jul 18 → Aug 17</option>
+              <option value="8">Aug 18 → Sep 17</option>
+              <option value="9">Sep 18 → Oct 17</option>
+              <option value="10">Oct 18 → Nov 17</option>
+              <option value="11">Nov 18 → Dec 17</option>
+              <option value="12">Dec 18 → Jan 17</option>
+            </select>
           </div>
         </div>
-      </div>
-
-      <!-- ══ ALERTS PAGE ══ -->
-      <div class="page" id="page-alerts">
-        <div class="page-hdr"><h2>Alerts</h2><span class="subtle">Everything that needs your attention — roster rules, payroll blockers, leave expiry, history integrity</span>
-          <button class="btn sm" style="margin-left:auto" onclick="renderAlerts()">↻ Refresh</button></div>
-        <div class="kpi-row" id="alert-kpis"></div>
-        <div class="achips" id="alert-chips"></div>
-        <div class="alerts-list" id="alerts-list"></div>
+        <div class="tbl-wrap" style="overflow-x:auto">
+          <table id="payroll-table">
+            <thead><tr>
+              <th style="width:70px">UID</th>
+              <th style="width:150px">Name</th>
+              <th style="width:70px">Work Days</th>
+              <th style="width:70px">Work Hrs</th>
+              <th style="width:50px">CAL</th>
+              <th style="width:50px">EL</th>
+              <th style="width:50px">SL</th>
+              <th style="width:70px">Other Leave</th>
+              <th style="width:70px">Late (hrs)</th>
+              <th style="width:50px">/C Count</th>
+              <th style="width:60px">CP Taken</th>
+              <th style="width:80px">CP Balance</th>
+            </tr></thead>
+            <tbody id="payroll-tbody"></tbody>
+          </table>
+        </div>
       </div>
 
       <!-- ══ ORGANIGRAM PAGE ══ -->
@@ -923,7 +888,6 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Interviews &amp; Hiring Records</h2>
           <button class="btn primary sm" onclick="openHiringModal()">+ Add Candidate</button>
         </div>
-        <div id="hiring-effort" class="he-card"></div>
         <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:18px">
           <button class="htab active" id="htab-ops" onclick="switchHiringTab('ops')">OPS Planners</button>
           <button class="htab" id="htab-intern" onclick="switchHiringTab('intern')">Interns</button>
@@ -1101,8 +1065,8 @@ tbody tr:hover td{background:var(--bg3)}
   <div class="ep-grid" id="epLeave" style="grid-template-columns:repeat(5,1fr)"></div>
   <!-- CLEAR -->
   <div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px;display:flex;gap:5px">
-    <button class="btn danger sm" style="flex:1" onclick="clearShift()">✕ Clear</button>
-    <input type="text" id="epCustom" placeholder="Custom e.g. M/H/L" style="flex:1;font-size:10px;height:24px;padding:0 6px;border:1px solid var(--border2);border-radius:4px;font-family:inherit;text-transform:uppercase">
+    <button class="btn danger sm" style="flex:1" onclick="applyCode('Off')">✕ Clear / Off</button>
+    <input type="text" id="epCustom" placeholder="Custom e.g. M/H" style="flex:1;font-size:10px;height:24px;padding:0 6px;border:1px solid var(--border2);border-radius:4px;font-family:inherit;text-transform:uppercase">
     <button class="btn primary sm" onclick="applyCustom()">Apply</button>
   </div>
 </div>
@@ -1250,6 +1214,8 @@ tbody tr:hover td{background:var(--bg3)}
         <option value="resigned">Resignation</option>
         <option value="terminated-behaviour">Termination — Behavioural</option>
         <option value="terminated-performance">Termination — Performance</option>
+        <option value="terminated-contract">Termination — Contract End</option>
+        <option value="terminated">Termination — Other</option>
       </select>
     </div>
     <div class="fl">
@@ -1331,28 +1297,6 @@ tbody tr:hover td{background:var(--bg3)}
   </div>
 </div>
 
-
-<div class="mbg" id="modal-cextra"><div class="modal" style="width:380px">
-  <h3>➕ Double shift (/C)</h3>
-  <p id="cx-label" class="subtle" style="font-size:12px;margin:6px 0 14px"></p>
-  <div class="lbl" style="margin-bottom:6px">Which additional shift was worked?</div>
-  <div style="display:flex;gap:8px">
-    <button class="btn primary" style="flex:1" onclick="saveCExtra('M')">M · Morning</button>
-    <button class="btn primary" style="flex:1" onclick="saveCExtra('A')">A · Afternoon</button>
-    <button class="btn primary" style="flex:1" onclick="saveCExtra('N')">N · Night</button>
-  </div>
-  <div class="subtle" style="margin-top:10px">Stored for information (ⓘ on the roster) and used for Public Holiday hours.</div>
-  <div class="ma"><button class="btn" onclick="closeModal('modal-cextra')">Later</button></div>
-</div></div>
-<div class="mbg" id="modal-sl"><div class="modal" style="width:400px">
-  <h3 id="sl-title">Sick Leave</h3>
-  <p id="sl-label" style="font-size:12px;margin:8px 0 16px;line-height:1.6"></p>
-  <div style="display:flex;gap:8px">
-    <button class="btn primary" style="flex:1" onclick="saveSL('Paid')">✓ Paid</button>
-    <button class="btn danger" style="flex:1" onclick="saveSL('Not Paid')">✕ Not Paid</button>
-  </div>
-  <div class="ma"><button class="btn" onclick="closeModal('modal-sl')">Later</button></div>
-</div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -1489,9 +1433,15 @@ function fmtDate(d){
   const MONTHS_FR=['jan.','fév.','mar.','avr.','mai','jun.','jul.','aoû.','sep.','oct.','nov.','déc.'];
   return `${String(day).padStart(2,'0')} ${MONTHS_FR[m-1]} ${y}`;
 }
-function dateKey(d){ // Date → 'YYYY-MM-DD'
-  return d.toISOString().split('T')[0];
+// Calendar-date helper: calendar dates are never converted through UTC.
+function calendarDate(v){
+  if(!v) return '';
+  if(typeof v==='string') return v.slice(0,10);
+  const d=v.toDate?v.toDate():v;
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 }
+function todayCalendarDate(){ return calendarDate(new Date()); }
+function dateKey(d){ return calendarDate(d); }
 function seniorityYears(hireDate){
   if(!hireDate) return 0;
   let h = hireDate.toDate ? hireDate.toDate() : new Date(hireDate+'T00:00:00');
@@ -1651,8 +1601,7 @@ function editPlanner(uid){
   document.getElementById('f-teams').value  = p.teamsName||'';
   document.getElementById('f-address').value= p.address||'';
   if(p.hireDate){
-    let d=p.hireDate.toDate?p.hireDate.toDate():new Date(p.hireDate+'T00:00:00');
-    document.getElementById('f-hire').value = d.toISOString().split('T')[0];
+    document.getElementById('f-hire').value = calendarDate(p.hireDate);
   } else { document.getElementById('f-hire').value=''; }
   document.getElementById('f-pos').value      = p.position||'Operations Planner';
   document.getElementById('f-contract').value = p.contractType||'CDI';
@@ -1747,7 +1696,7 @@ async function savePlanner(){
       // Auto-create hire history event
       data.history = [{
         type:'hired',
-        date: hd||new Date().toISOString().split('T')[0],
+        date: hd||todayCalendarDate(),
         position: data.position,
         jobLevel: data.jobLevel||'',
         notes:'Employee registered',
@@ -1808,7 +1757,7 @@ function openExit(uid){
   const p = PLANNERS.find(x=>x.uid===uid);
   document.getElementById('exit-modal-title').textContent = `Register Exit — ${p?.firstName||''} ${p?.lastName||''}`;
   document.getElementById('exit-type').value = 'resigned';
-  document.getElementById('exit-date').value = new Date().toISOString().split('T')[0];
+  document.getElementById('exit-date').value = todayCalendarDate();
   document.getElementById('exit-notes').value='';
   updateExitReasons();
   openModal('modal-exit');
@@ -1864,7 +1813,7 @@ function _buildInitialHistory(p){
   const events=[];
   if(p.hireDate){
     let hd=p.hireDate;
-    if(hd && hd.toDate) hd=hd.toDate().toISOString().split('T')[0];
+    if(hd && hd.toDate) hd=calendarDate(hd);
     events.push({type:'hired', date:hd, position:p.position, jobLevel:p.jobLevel||'', notes:'Initial hire record'});
   }
   return events;
@@ -1877,7 +1826,7 @@ function openPromote(uid){
   promoteUID=uid;
   const p=PLANNERS.find(x=>x.uid===uid);
   document.getElementById('promote-title').textContent=`⬆️ Promote — ${p?.firstName||''} ${p?.lastName||''}`;
-  document.getElementById('promote-date').value=new Date().toISOString().split('T')[0];
+  document.getElementById('promote-date').value=todayCalendarDate();
   document.getElementById('promote-pos').value=p?.position||'Operations Planner';
   document.getElementById('promote-level').value=p?.jobLevel||'';
   document.getElementById('promote-notes').value='';
@@ -1941,7 +1890,7 @@ function openHistory(uid){
   // If no hire event exists, prepend one
   if(!events.find(e=>e.type==='hired') && p.hireDate){
     let hd=p.hireDate;
-    if(hd && hd.toDate) hd=hd.toDate().toISOString().split('T')[0];
+    if(hd && hd.toDate) hd=calendarDate(hd);
     events.unshift({type:'hired', date:hd, position:p.position, jobLevel:p.jobLevel||''});
   }
   // Sort by date
@@ -2549,7 +2498,7 @@ function renderTurnaround(){
   // of the very first promotion ever recorded. Then apply each promotion
   // whose date falls on or before the last day of this month.
   function positionAtMonth(p, y, m){
-    const lastDayStr = new Date(y,m+1,0).toISOString().split('T')[0];
+    const lastDayStr = calendarDate(new Date(y,m+1,0));
     const allProms = (p.history||[])
       .filter(h=>h.type==='promoted' && h.date && h.fromPosition && h.toPosition)
       .sort((a,b)=>a.date.localeCompare(b.date));
@@ -2773,7 +2722,7 @@ function _refreshTotalsOnly(y){
     return true;
   }
   function posAtMonth(p,yr,m){
-    const lastDayStr=new Date(yr,m+1,0).toISOString().split('T')[0];
+    const lastDayStr=calendarDate(new Date(yr,m+1,0));
     let pos=p.position||'';
     const proms=(p.history||[]).filter(h=>h.type==='promoted'&&h.date).sort((a,b)=>a.date.localeCompare(b.date));
     const before=proms.filter(h=>h.date<=lastDayStr);
@@ -3921,7 +3870,7 @@ function handleTeamsUpload(e){
         } else {
           const d=new Date(rawDate);
           if(isNaN(d)) return;
-          dateStr=d.toISOString().split('T')[0];
+          dateStr=calendarDate(d);
         }
         matched++;
         toProcess.push({uid:planner.uid,name:(planner.firstName||'')+' '+(planner.lastName||''),date:dateStr,code});
@@ -4059,7 +4008,7 @@ function _parseHistDate(h){
   if(dmy) return `${dmy[3]}-${dmy[2].padStart(2,'0')}-${dmy[1].padStart(2,'0')}`;
   if(/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
   const d=new Date(s);
-  if(!isNaN(d)) return d.toISOString().split('T')[0];
+  if(!isNaN(d)) return calendarDate(d);
   return '';
 }
 
@@ -4124,7 +4073,7 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
           dateStr=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
         }catch(e){}
       } else if(h instanceof Date){
-        dateStr=h.toISOString().split('T')[0];
+        dateStr=calendarDate(h);
       } else {
         dateStr=_parseHistDate(h.toString());
       }
@@ -5006,905 +4955,30 @@ document.getElementById('r-month').value = 'all';
 renderYearTabs();
 </script>
 
-<script id="v2-engine">
-// ══════════════════════════════════════════════════════════════
-// SPC WORKFORCE — RULES ENGINE (V2)
-// Pure calculation logic for confirmed SPC business rules.
-// Uses existing globals: PLANNERS, SHIFTS, LATE_HOURS, HOLIDAYS
-// ══════════════════════════════════════════════════════════════
-const WD_HOURS = 8.5;                 // SPC fixed working day
-const NIGHT_DAY1 = 1.5, NIGHT_DAY2 = 7; // Night shift split
-const HIRING_MIN = {ops:30, intern:15}; // fixed interview time per candidate
-const HIRING_HOURS_PER_DAY = 3;          // matches existing hiring graph (139 interviews → 23.17 days)
-const EXCLUDED_POS = ['Head of COE','Head of SPC'];
-
-let ALL_HOL = {};   // all years: 'YYYY-MM-DD' → name
-let WFM = {meta:{}, sl:{}, done:{}, reopened:{}};
-
-// ── Date helpers (local time, no UTC shift) ──
-function ymd(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
-function toD(ds){ return new Date(String(ds).slice(0,10)+'T00:00:00'); }
-function addDays(ds,n){ const d=toD(ds); d.setDate(d.getDate()+n); return ymd(d); }
-function dsOf(v){ if(!v) return ''; if(v.toDate) return ymd(v.toDate()); return String(v).slice(0,10); }
-function daysBetween(a,b){ return Math.round((toD(b)-toD(a))/86400000); }
-function eachDay(from,to,fn){ for(let ds=from; ds<=to; ds=addDays(ds,1)) fn(ds); }
-function todayDs(){ return ymd(new Date()); }
-function fmtShort(ds){ const d=toD(ds); return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'}); }
-function empName(p){ return `${p.firstName||''} ${p.lastName||''}`.trim(); }
-function isPH(ds){ return !!(ALL_HOL[ds]||HOLIDAYS[ds]); }
-function phName(ds){ return ALL_HOL[ds]||HOLIDAYS[ds]||''; }
-
-// ── Codes ──
-const LEGACY_MAP = {CL:'OFF', PAL:'CAL', CCL:'CSL', TRN:'TRN'}; // legacy values kept readable
-const WORK_BASES   = ['M','A','N','ADM','BT'];
-const SHIFT_BASES  = ['M','A','N','ADM'];
-const SPECIAL_LEAVE= ['ML','DL','BL','CSL'];
-const SICK_BASES   = ['SL','SGL'];
-const VALID_BASES  = ['M','A','N','ADM','OFF','CAL','EL','SL','SGL','PH','CP','SH','BT','ML','DL','BL','CSL','ABS','SD','LTI'];
-const VALID_MODS   = ['H','C','L','T'];
-function parseCode(code){
-  const parts=String(code||'').trim().split('/');
-  let base=(parts[0]||'').toUpperCase();
-  if(LEGACY_MAP[base]) base=LEGACY_MAP[base];
-  return {base, mods:parts.slice(1).map(m=>m.toUpperCase()).filter(Boolean)};
-}
-function normalizeCode(code){
-  const {base,mods}=parseCode(code);
-  if(!base) return '';
-  const b = base==='OFF' ? 'Off' : base;
-  return mods.length ? b+'/'+mods.join('/') : b;
-}
-function validateCode(code){
-  const raw=String(code||'').trim(); if(!raw) return 'empty';
-  const parts=raw.split('/'); const base=parts[0].toUpperCase(); const mods=parts.slice(1).map(m=>m.toUpperCase());
-  if(!VALID_BASES.includes(base)) return `Unknown code "${raw}"`;
-  if(mods.some(m=>!VALID_MODS.includes(m))) return `Unknown modifier in "${raw}"`;
-  if(mods.length && !WORK_BASES.includes(base)) return `Modifier not allowed on ${base}`;
-  if(mods.includes('H')&&mods.includes('T')) return '/H and /T cannot be combined';
-  if(mods.includes('C') && !['M','A','N','BT'].includes(base)) return '/C only on M, A, N or BT';
-  return '';
-}
-function shiftOf(uid,ds){ return (SHIFTS[uid]||{})[ds]||''; }
-function lateHours(uid,ds){ const v=(LATE_HOURS[uid]||{})[ds]; return parseFloat(v&&typeof v==='object'?v.hours:v)||0; }
-function metaOf(uid,ds){ return ((WFM.meta||{})[uid]||{})[ds]||{}; }
-function cExtra(uid,ds){ return (metaOf(uid,ds).extra||'').toUpperCase(); }
-function isManual(uid,ds){ return metaOf(uid,ds).src==='manual'; }
-
-// ── Employee SPC windows (from history; Other = outside SPC) ──
-function posIsSPC(pos){ return !!pos && pos!=='Other' && !/^other/i.test(pos); }
-function sortedHistory(p){ return (Array.isArray(p.history)?p.history:[]).filter(e=>e&&e.date).slice().sort((a,b)=>a.date.localeCompare(b.date)); }
-function spcWindows(p){
-  if(p.__w&&p.__wk===JSON.stringify([p.hireDate,p.status,p.exitDate,p.position,(p.history||[]).length])) return p.__w;
-  const w=_spcWindows(p); p.__w=w; p.__wk=JSON.stringify([p.hireDate,p.status,p.exitDate,p.position,(p.history||[]).length]); return w;
-}
-function _spcWindows(p){
-  const hire=dsOf(p.hireDate); if(!hire) return [];
-  const ev=sortedHistory(p);
-  const hiredEv=ev.find(e=>e.type==='hired');
-  let pos = hiredEv ? (hiredEv.position||hiredEv.toPosition||'') : '';
-  const firstProm=ev.find(e=>e.type==='promoted'&&e.fromPosition);
-  if(!pos) pos = firstProm ? firstProm.fromPosition : (p.position||'');
-  const wins=[]; let open = posIsSPC(pos) ? hire : null;
-  for(const e of ev){
-    if(e.type==='promoted'){
-      const to=e.toPosition||'';
-      if(open && !posIsSPC(to)){ wins.push([open,e.date]); open=null; }
-      else if(!open && posIsSPC(to)){ open=e.date; }
-    } else if(e.type==='resigned'||e.type==='terminated'){
-      if(open){ wins.push([open,e.date]); open=null; }
-    }
-  }
-  if(open){
-    const st=p.status||'active';
-    const ex=dsOf(p.exitDate);
-    wins.push([open, (st!=='active'&&ex)?ex:'2999-12-31']);
-  }
-  return wins;
-}
-function inSPC(p,ds){ return spcWindows(p).some(([a,b])=>ds>=a&&ds<=b); }
-function positionAt(p,ds){
-  const ev=sortedHistory(p);
-  let pos=''; const h=ev.find(e=>e.type==='hired'); if(h) pos=h.position||h.toPosition||'';
-  let lastSPC=posIsSPC(pos)?pos:'';
-  for(const e of ev){ if(e.date>ds) break; if(e.type==='promoted'&&e.toPosition){ pos=e.toPosition; if(posIsSPC(pos)) lastSPC=pos; } }
-  if(!ev.some(e=>e.type==='promoted')) return p.position||pos;
-  return posIsSPC(pos)?pos:(lastSPC||p.position||'');
-}
-
-// ── Payroll period (payroll month M = 18 of M-1 → 17 of M) ──
-function payrollPeriod(year,month){ // month 1..12
-  const from=ymd(new Date(year,month-2,18)); const to=ymd(new Date(year,month-1,17));
-  return {from,to,key:`${from}_${to}`};
-}
-function periodOfDate(ds){
-  const d=toD(ds); let y=d.getFullYear(), m=d.getMonth()+1;
-  if(d.getDate()>=18){ m+=1; if(m>12){m=1;y++;} }
-  return payrollPeriod(y,m);
-}
-
-// ── Shift time segments (hours that fall on each calendar date) ──
-function baseSegments(base,ds){
-  if(['M','A','ADM','BT'].includes(base)) return [[ds,WD_HOURS]];
-  if(base==='N') return [[ds,NIGHT_DAY1],[addDays(ds,1),NIGHT_DAY2]];
-  return [];
-}
-function shiftSegments(uid,ds,code){
-  const {base,mods}=parseCode(code);
-  let seg=baseSegments(base,ds);
-  if(mods.includes('L')){ // lateness consumed from the start of the ORIGINAL shift only
-    let rem=lateHours(uid,ds);
-    seg=seg.map(([d,h])=>{ const x=Math.min(h,rem); rem-=x; return [d,h-x]; });
-  }
-  if(mods.includes('C')){ const ex=cExtra(uid,ds); if(ex) seg=seg.concat(baseSegments(ex,ds)); }
-  return seg;
-}
-// Holiday hours per PH date for an employee within [from,to]
-function holidayHours(p,from,to){
-  const out={};
-  eachDay(addDays(from,-1),to,ds=>{
-    const code=shiftOf(p.uid,ds); if(!code) return;
-    for(const [d,h] of shiftSegments(p.uid,ds,code)){
-      if(h>0 && d>=from && d<=to && isPH(d) && inSPC(p,d)) out[d]=(out[d]||0)+h;
-    }
-  });
-  return out;
-}
-
-// ── Sick Leave occurrences (SL + SGL; OFF days bridge, anything else breaks) ──
-function slOccurrences(uid){
-  const sh=SHIFTS[uid]||{};
-  const sick=Object.keys(sh).filter(ds=>SICK_BASES.includes(parseCode(sh[ds]).base)).sort();
-  const occ=[]; let cur=null;
-  for(const ds of sick){
-    if(cur){
-      let bridged=true;
-      for(let x=addDays(cur.end,1); x<ds; x=addDays(x,1)){
-        const b=parseCode(sh[x]).base; if(!(b==='OFF'||b==='')){ bridged=false; break; }
-      }
-      if(bridged){ cur.days.push(ds); cur.end=ds; continue; }
-    }
-    cur={start:ds,end:ds,days:[ds]}; occ.push(cur);
-  }
-  const perYear={};
-  occ.forEach(o=>{
-    const y=o.start.slice(0,4); perYear[y]=(perYear[y]||0)+1; o.year=y; o.num=perYear[y];
-    const dec=(WFM.sl||{})[uid]||{};
-    const k=o.days.find(d=>dec[d]); o.decision=k?dec[k]:''; o.key=k||o.start;
-  });
-  return occ;
-}
-
-// ── CP balance (carries forward, no expiry) ──
-function cpLedger(p){
-  const sh=SHIFTS[p.uid]||{};
-  let bal=parseFloat(p.openingBalance)||0; const negDays=[];
-  Object.keys(sh).sort().forEach(ds=>{
-    const {base,mods}=parseCode(sh[ds]);
-    if(mods.includes('C')) bal+=1;
-    if(base==='CP'){ bal-=1; if(bal<0) negDays.push(ds); }
-  });
-  return {balance:bal,negDays};
-}
-
-// ── OFF entitlement tracking (per calendar year, no carry-forward) ──
-function expectedOff(n){ if(n<=0) return 0; if(n<=3) return 1; if(n<=6) return 2; if(n<=9) return 3; return 3+(n-9); }
-function offTracking(p,year){
-  const sh=SHIFTS[p.uid]||{};
-  const from=`${year}-01-01`, to=`${year}-12-31`;
-  const keys=Object.keys(sh).filter(d=>d>=from&&d<=to).sort();
-  if(!keys.length) return {balance:0,blocks:[],deviations:[]};
-  const last=keys[keys.length-1];
-  let work=0, off=0, workStart='', balance=0; const blocks=[];
-  const close=()=>{ const e=expectedOff(work); balance+=e-off; blocks.push({start:workStart,worked:work,expected:e,given:off}); work=0; off=0; };
-  eachDay(from,last,ds=>{
-    if(!inSPC(p,ds)) return;
-    const b=parseCode(sh[ds]).base;
-    const isOff = b==='OFF' || b==='';   // legacy: Off was stored as an empty day
-    if(isOff){ if(work>0) off++; }
-    else { if(work>0&&off>0) close(); if(work===0) workStart=ds; work++; }
-  });
-  if(work>0&&off>0) close();
-  return {balance, blocks, deviations:blocks.filter(b=>b.expected!==b.given)};
-}
-
-// ── Annual leave (CAL + EL) — monthly accrual lots, FIFO, 3-year rolling expiry ──
-function monthlyRate(p,y,m){ // m 0..11
-  const hire=toD(dsOf(p.hireDate)); const five=new Date(hire); five.setFullYear(five.getFullYear()+5);
-  const fiveIdx=five.getFullYear()*12+five.getMonth(); return (y*12+m)>fiveIdx ? 22.5/12 : 1.75;
-}
-function leaveLedger(p,untilDs){
-  const hire=dsOf(p.hireDate); if(!hire) return null;
-  const exit=(p.status&&p.status!=='active')?dsOf(p.exitDate):'';
-  const lots=[]; let debt=0; const expired=[]; const log={accrued:{},taken:{},expired:{}};
-  const addLot=(ds,amt,label)=>{ // lot dated ds expires 1st of same month +3 years
-    const d=toD(ds); const exp=ymd(new Date(d.getFullYear()+3,d.getMonth(),1));
-    let a=amt; if(debt>0){ const x=Math.min(debt,a); debt-=x; a-=x; }
-    lots.push({ds,label,amt,rem:a,exp});
-  };
-  if(hire<'2021-01-01'){
-    if(parseFloat(p.bal2019)) addLot('2019-12-31',parseFloat(p.bal2019),'Opening 2019');
-    if(parseFloat(p.bal2020)) addLot('2020-12-31',parseFloat(p.bal2020),'Opening 2020');
-  }
-  if(parseFloat(p.carryOver)) addLot('2020-12-31',parseFloat(p.carryOver),'Carry-over');
-  const start = hire>'2021-01-01'?hire:'2021-01-01';
-  const sh=SHIFTS[p.uid]||{};
-  for(let ds=start; ds<=untilDs; ds=addDays(ds,1)){
-    const d=toD(ds), y=d.getFullYear(), m=d.getMonth(), yr=String(y);
-    if(d.getDate()===1){ lots.forEach(l=>{ if(l.exp===ds&&l.rem>0){ expired.push({...l,amount:l.rem,on:ds}); log.expired[yr]=(log.expired[yr]||0)+l.rem; l.rem=0; } }); }
-    if(exit && ds>exit) break;
-    const b=parseCode(sh[ds]).base;
-    if(b==='CAL'||b==='EL'){
-      let need=1; log.taken[yr]=(log.taken[yr]||0)+1;
-      for(const l of lots){ if(need<=0) break; if(l.rem>0){ const x=Math.min(l.rem,need); l.rem-=x; need-=x; } }
-      if(need>0) debt+=need;
-    }
-    const lastDay=new Date(y,m+1,0).getDate();
-    if(d.getDate()===lastDay || (exit && ds===exit)){
-      const rate=monthlyRate(p,y,m);
-      const mStart=ymd(new Date(y,m,1));
-      const a=hire>mStart?hire:mStart, bDay=(exit&&exit<ds)?exit:ds;
-      const days=toD(bDay).getDate()-toD(a).getDate()+1;
-      const amt=(a===mStart && bDay===ds && d.getDate()===lastDay) ? rate : rate*days/30;
-      addLot(mStart,amt,`${MONTHS[m]} ${y}`); log.accrued[yr]=(log.accrued[yr]||0)+amt;
-    }
-  }
-  const balance=lots.reduce((s,l)=>s+l.rem,0)-debt;
-  return {balance,lots,debt,expired,log};
-}
-function leaveSummary(p,year){
-  const today=todayDs(); const y=String(year);
-  const ytdDate = today.startsWith(y) ? today : (today<y?`${y}-01-01`:`${y}-12-31`);
-  const ytd=leaveLedger(p,ytdDate), full=leaveLedger(p,`${y}-12-31`);
-  if(!ytd) return null;
-  // lots with remaining balance expiring within the next month
-  const lim=ymd(new Date(toD(today).getFullYear(),toD(today).getMonth()+2,1));
-  const expiring=ytd.lots.filter(l=>l.rem>0.004 && l.exp>today && l.exp<lim);
-  return {
-    ytdBalance:ytd.balance, fullBalance:full.balance,
-    accruedYTD:ytd.log.accrued[y]||0, accruedFull:full.log.accrued[y]||0,
-    taken:ytd.log.taken[y]||0, takenFull:full.log.taken[y]||0,
-    expiredYTD:ytd.log.expired[y]||0, expiring
-  };
-}
-
-// ── Payroll line (T&A SPC + Worked Public Holidays) ──
-function payrollEmployees(from,to){
-  return PLANNERS.filter(p=>!EXCLUDED_POS.includes(p.position) && spcWindows(p).some(([a,b])=>a<=to&&b>=from));
-}
-function payrollLine(p,from,to){
-  const sh=SHIFTS[p.uid]||{};
-  const r={total:0,off:0,al:0,special:0,sl:0,lti:0,sd:0,abs:0,bt:0,ph:0,late:0,empty:[],lateMissing:[],cMissing:[]};
-  let lastDay=from;
-  eachDay(from,to,ds=>{
-    if(!inSPC(p,ds)) return;
-    r.total++; lastDay=ds;
-    if(isPH(ds)) r.ph++;
-    const code=sh[ds]||''; const {base,mods}=parseCode(code);
-    if(!code){ r.empty.push(ds); return; }
-    if(base==='OFF') r.off++;
-    else if(base==='CAL'||base==='EL') r.al++;
-    else if(SPECIAL_LEAVE.includes(base)) r.special++;
-    else if(SICK_BASES.includes(base)) r.sl++;
-    else if(base==='LTI') r.lti++;
-    else if(base==='SD') r.sd++;
-    else if(base==='ABS') r.abs++;
-    else if(base==='BT') r.bt++;
-    if(mods.includes('L')){ const h=lateHours(p.uid,ds); r.late+=h; if(!h) r.lateMissing.push(ds); }
-    if(mods.includes('C') && !cExtra(p.uid,ds)) r.cMissing.push(ds);
-  });
-  r.effective = r.total - r.off - (r.al+r.special+r.sl+r.lti+r.sd+r.abs+r.bt+r.ph);
-  // status
-  const win=spcWindows(p).find(([a,b])=>a<=to&&b>=from)||['',''];
-  r.status='Active';
-  if(win[1]>=from && win[1]<=to){
-    const ev=sortedHistory(p).filter(e=>e.date===win[1]);
-    if(ev.some(e=>e.type==='terminated')) r.status='Terminated';
-    else if(ev.some(e=>e.type==='resigned')) r.status='Resigned';
-    else if(ev.some(e=>e.type==='promoted')) r.status='Transferred (Other)';
-    else if(p.status==='terminated') r.status='Terminated';
-    else if(p.status==='resigned') r.status='Resigned';
-  }
-  r.position=positionAt(p,lastDay);
-  // SL decisions (occurrences touching the period)
-  const occ=slOccurrences(p.uid).filter(o=>o.days.some(d=>d>=from&&d<=to&&inSPC(p,d)));
-  r.slOcc=occ;
-  r.slText=occ.map(o=>{ const n=o.days.filter(d=>d>=from&&d<=to&&inSPC(p,d)).length; return `SL occurrence ${o.num} (${n} day${n===1?'':'s'}): ${o.decision||'Decision pending'}`; }).join(' | ');
-  r.slPending=occ.filter(o=>!o.decision);
-  // public holidays worked
-  r.phHours=holidayHours(p,from,to);
-  r.phWorkedDates=Object.keys(r.phHours).filter(d=>r.phHours[d]>0).sort();
-  r.phTotal=r.phWorkedDates.reduce((s,d)=>s+r.phHours[d],0);
-  r.blockers=[];
-  if(r.empty.length) r.blockers.push(`${r.empty.length} empty roster day(s)`);
-  if(r.lateMissing.length) r.blockers.push(`Late Hours missing (${r.lateMissing.length})`);
-  if(r.cMissing.length) r.blockers.push(`/C added shift missing (${r.cMissing.length})`);
-  if(r.slPending.length) r.blockers.push(`SL decision pending (${r.slPending.length})`);
-  return r;
-}
-
-// ── Employee history integrity ──
-function historyIssues(p){
-  const out=[]; const hire=dsOf(p.hireDate); const ev=sortedHistory(p);
-  if(!hire) out.push('Missing Hiring Date');
-  if(hire && !ev.some(e=>e.type==='hired')) out.push('No "Hired" event saved in history');
-  if(hire && ev.some(e=>e.date<hire)) out.push('History event dated before Hiring Date');
-  let last=null;
-  for(const e of ev){
-    if(e.type==='hired') last=e.position||e.toPosition||last;
-    else if(e.type==='promoted'){ if(last&&e.fromPosition&&e.fromPosition!==last) out.push(`Broken chain on ${e.date}: ${e.fromPosition} ≠ ${last}`); last=e.toPosition||last; }
-  }
-  const st=p.status||'active';
-  if(last && p.position && last!==p.position && !(last.startsWith('Other')&&p.position.startsWith('Other'))) out.push(`Current position (${p.position}) ≠ history (${last})`);
-  if(st==='active' && !posIsSPC(p.position)) out.push('Status active but position is Other');
-  if((st==='resigned'||st==='terminated') && !ev.some(e=>e.type===st)) out.push(`No ${st} event in history`);
-  return [...new Set(out)];
-}
-
-// ── Hiring effort analytics ──
-const HIRING_BASELINE=[
-  {period:'2024-Q3',view:'quarter',interviews:139,days:23.17,hired:20,terms:1},
-  {period:'2025',view:'year',interviews:175,days:29.17,hired:25,terms:6},
-];
-function periodLabel(ds,view){
-  const y=ds.slice(0,4), m=parseInt(ds.slice(5,7));
-  if(view==='year') return y; if(view==='quarter') return `${y}-Q${Math.ceil(m/3)}`;
-  return `${y}-${String(m).padStart(2,'0')}`;
-}
-function hiringStats(records,view){
-  const map={};
-  const get=k=>map[k]||(map[k]={period:k,interviews:0,minutes:0,hired:0,terms:0,ops:0,intern:0});
-  records.forEach(r=>{ if(!r.date) return; const g=get(periodLabel(r.date,view)); g.interviews++; g[r.type==='intern'?'intern':'ops']++; g.minutes+=HIRING_MIN[r.type==='intern'?'intern':'ops']; if(r.decision==='Hired') g.hired++; });
-  PLANNERS.forEach(p=>{ if(p.status==='terminated'&&p.exitDate){ get(periodLabel(dsOf(p.exitDate),view)).terms++; } });
-  Object.values(map).forEach(g=>g.days=Math.round(g.minutes/60/HIRING_HOURS_PER_DAY*100)/100);
-  return Object.values(map).sort((a,b)=>a.period.localeCompare(b.period));
-}
-
-// ══════════════════════════════════════════════════════════════
-// SPC WORKFORCE — V2 UI LAYER (extends existing functions, same Firebase)
-// New data is stored in the existing 'settings' collection:
-//   settings/wfm_shift_meta   → manual-entry flags + /C added shift
-//   settings/wfm_sl_decisions → Paid / Not Paid per SL occurrence
-//   settings/wfm_payroll_done → DONE per payroll period / employee
-// ══════════════════════════════════════════════════════════════
-const FV = ()=>firebase.firestore.FieldValue;
-
-// Fix: date keys in local time (toISOString shifted dates by the UTC offset)
-dateKey = function(d){ return ymd(d); };
-
-// ── Codes: confirmed simplification (legacy values stay readable in history) ──
-LEAVE_CODES.length=0;
-['CAL','EL','SL','SGL','PH','CP','SH','BT','ML','DL','BL','CSL','ABS','SD','LTI'].forEach(c=>LEAVE_CODES.push(c));
-MOD_CODES.length=0; ['/H','/C','/L','/T'].forEach(c=>MOD_CODES.push(c));
-Object.assign(PILL_MAP,{CSL:'sCSL',LTI:'sLTI'});
-
-// ── Loading ──
-async function loadAllHolidays(){
-  const y0=2019, y1=new Date().getFullYear()+2; ALL_HOL={};
-  const docs=await Promise.all(Array.from({length:y1-y0+1},(_,i)=>db.collection('settings').doc('holidays_'+(y0+i)).get().catch(()=>null)));
-  docs.forEach(d=>{ if(d&&d.exists) Object.assign(ALL_HOL,d.data()||{}); });
-}
-async function loadWFM(){
-  const g=id=>db.collection('settings').doc(id).get().then(d=>d.exists?d.data():{}).catch(()=>({}));
-  const [meta,sl,done]=await Promise.all([g('wfm_shift_meta'),g('wfm_sl_decisions'),g('wfm_payroll_done')]);
-  WFM.meta=meta||{}; WFM.sl=sl||{}; WFM.reopened=(done&&done._reopened)||{};
-  WFM.done=Object.assign({},done||{}); delete WFM.done._reopened;
-}
-const _v1LoadAll=loadAll;
-loadAll=async function(){ await Promise.all([loadAllHolidays(),loadWFM()]); await _v1LoadAll(); refreshAlertBadge(); };
-const _v1SaveHolidays=saveHolidays;
-saveHolidays=async function(){
-  await _v1SaveHolidays();
-  const y=String(rosterYear); Object.keys(ALL_HOL).forEach(k=>{ if(k.startsWith(y)) delete ALL_HOL[k]; });
-  Object.assign(ALL_HOL,HOLIDAYS); refreshAlertBadge();
-};
-async function setMeta(uid,ds,obj){ // obj=null → delete
-  if(!WFM.meta[uid]) WFM.meta[uid]={};
-  if(obj===null) delete WFM.meta[uid][ds]; else WFM.meta[uid][ds]=Object.assign({},WFM.meta[uid][ds]||{},obj);
-  const v = obj===null ? FV().delete() : WFM.meta[uid][ds];
-  await db.collection('settings').doc('wfm_shift_meta').set({[uid]:{[ds]:v}},{merge:true});
-}
-async function setSLDecision(uid,key,val){
-  if(!WFM.sl[uid]) WFM.sl[uid]={}; WFM.sl[uid][key]=val;
-  await db.collection('settings').doc('wfm_sl_decisions').set({[uid]:{[key]:val}},{merge:true});
-}
-async function setDone(key,uid,val){
-  if(!WFM.done[key]) WFM.done[key]={};
-  if(val){ WFM.done[key][uid]=true; } else delete WFM.done[key][uid];
-  const upd={[key]:{[uid]:val?true:FV().delete()}};
-  if(val && WFM.reopened[key]&&WFM.reopened[key][uid]){ delete WFM.reopened[key][uid]; upd._reopened={[key]:{[uid]:FV().delete()}}; }
-  await db.collection('settings').doc('wfm_payroll_done').set(upd,{merge:true});
-}
-async function reopenDoneFor(uid,dates){ // a correction removes DONE for the affected payroll line(s)
-  const keys=new Set(); dates.forEach(ds=>{ keys.add(periodOfDate(ds).key); keys.add(periodOfDate(addDays(ds,1)).key); });
-  for(const key of keys){
-    if(WFM.done[key]&&WFM.done[key][uid]){
-      delete WFM.done[key][uid];
-      if(!WFM.reopened[key]) WFM.reopened[key]={}; WFM.reopened[key][uid]=true;
-      await db.collection('settings').doc('wfm_payroll_done').set({[key]:{[uid]:FV().delete()},_reopened:{[key]:{[uid]:true}}},{merge:true});
-      const p=PLANNERS.find(x=>x.uid===uid);
-      toast(`Payroll line reopened for ${p?empName(p):uid} — review it again`,'warn');
-    }
-  }
-}
-
-// ══════════════ ROSTER EDITOR ══════════════
-modCls=function(c){ const m=String(c||'').split('/').slice(1); let s=''; if(m.includes('H'))s+=' mod-H'; if(m.includes('C'))s+=' mod-C'; if(m.includes('L'))s+=' mod-L'; if(m.includes('T'))s+=' mod-T'; return s; };
-cellPill=function(code,uid,ds){
-  if(!code) return '';
-  let badge='';
-  const mods=code.split('/').slice(1);
-  if(mods.includes('L')){ const h=lateHours(uid,ds); badge+= h?`<span class="late-badge">${h}h</span>`:`<span class="late-badge" title="Late Hours missing">?</span>`; }
-  if(mods.includes('C')){ const ex=cExtra(uid,ds); badge+=`<span class="cx-badge${ex?'':' miss'}" title="${ex?'Added shift: '+ex:'Added shift not selected'}">ⓘ</span>`; }
-  const man=isManual(uid,ds)?`<span class="man-dot" title="Manual entry — protected from Teams overwrite"></span>`:'';
-  return `<span class="sp ${pillCls(code)}${modCls(code)}">${code}</span>${badge}${man}`;
-};
-renderEP=function(){
-  const cur=epCtx.base, mods=epCtx.mods;
-  document.getElementById('epBase').innerHTML=BASE_CODES.map(c=>`<div class="ep-btn sp ${PILL_MAP[c]||'sxx'}${c===cur?' sel':''}" onclick="epSetBase('${c}')">${c}</div>`).join('');
-  const showMods=cur&&['M','A','N','ADM','BT'].includes(cur);
-  document.getElementById('epMods').innerHTML=showMods?MOD_CODES.map(m=>{
-    const key=m.replace('/',''); const active=mods.includes(key);
-    const blocked=(key==='H'&&mods.includes('T'))||(key==='T'&&mods.includes('H'))||(key==='C'&&cur==='ADM');
-    const label={H:'🏠 /H WFH',C:'➕ /C Double',L:'⏰ /L Late',T:'🎓 /T Training'}[key]||m;
-    return `<button class="btn sm${active?' primary':''}" ${blocked?'disabled style="opacity:.35"':''} onclick="epToggleMod('${key}')">${label}</button>`;
-  }).join(''):'<span style="font-size:10px;color:var(--text3);padding:2px">Select a working shift (M, A, N, ADM, BT) first</span>';
-  document.getElementById('epLeave').innerHTML=LEAVE_CODES.map(c=>`<div class="ep-btn sp ${PILL_MAP[c]||'sxx'}${c===cur?' sel':''}" onclick="epSetBase('${c}')">${c}</div>`).join('');
-};
-const _v1Toggle=epToggleMod;
-epToggleMod=function(key){
-  if((key==='H'&&epCtx.mods.includes('T'))||(key==='T'&&epCtx.mods.includes('H'))){ toast('/H and /T cannot be combined','err'); return; }
-  _v1Toggle(key);
-};
-applyCode=async function(code){ epCtx.base=code==='Off'?'Off':''; epCtx.mods=[]; await saveShift(code==='Off'?'Off':''); };
-function clearShift(){ applyCode(''); }
-applyCustom=function(){
-  const v=document.getElementById('epCustom').value.trim(); if(!v) return;
-  const err=validateCode(v); if(err){ toast(err,'err'); return; }
-  const n=normalizeCode(v); const pc=parseCode(n); epCtx.base=pc.base==='OFF'?'Off':pc.base; epCtx.mods=pc.mods; saveShift(n);
-};
-
-saveShift=async function(code){
-  const p=PLANNERS.find(x=>x.uid===epCtx.uid); if(!p) return;
-  const uid=p.uid, ds=epCtx.ds;
-  code=code?normalizeCode(code):'';
-  if(code){ const err=validateCode(code); if(err){ toast(err,'err'); return; } }
-  const {base,mods}=parseCode(code);
-  // CAL / EL on a Public Holiday → should be PH so leave is not deducted
-  if((base==='CAL'||base==='EL') && isPH(ds)){
-    if(confirm(`${ds} is a Public Holiday (${phName(ds)}).\n${base} on a Public Holiday must be changed to PH so the day is not deducted from the leave balance.\n\nOK = save as PH   ·   Cancel = keep ${base}`)){ code='PH'; }
-  }
-  if(!SHIFTS[uid]) SHIFTS[uid]={};
-  const prev=SHIFTS[uid][ds]||'';
-  if(code) SHIFTS[uid][ds]=code; else delete SHIFTS[uid][ds];
-  try{
-    await db.collection('shifts').doc(uid).set({[ds]:code?code:FV().delete()},{merge:true});
-    const keepExtra = parseCode(code).mods.includes('C') ? {extra:cExtra(uid,ds)||''} : {extra:''};
-    await setMeta(uid,ds,Object.assign({src:'manual',at:new Date().toISOString(),by:currentUser?.email||''},keepExtra));
-  }catch(e){ toast('Save error: '+e.message,'err'); return; }
-  if(prev!==code) await reopenDoneFor(uid,[ds]);
-  closeEP(); renderRoster(); refreshAlertBadge();
-  const pc=parseCode(code);
-  if(pc.mods.includes('C') && !cExtra(uid,ds)) openCExtra(uid,ds);
-  else if(SICK_BASES.includes(pc.base)) promptSL(uid,ds);
-  if(pc.base==='CP' && cpLedger(p).balance<0) toast(`${empName(p)} has no CP balance — CP balance is now ${cpLedger(p).balance}`,'warn');
-  if((pc.base==='CAL'||pc.base==='EL')){ const lg=leaveLedger(p,ds); if(lg&&lg.balance<0) toast(`${empName(p)} has no leave balance left (${lg.balance.toFixed(2)}d)`,'warn'); }
-};
-
-// /C added shift (information + holiday-hours calculation)
-let _cx=null;
-function openCExtra(uid,ds){
-  _cx={uid,ds}; const p=PLANNERS.find(x=>x.uid===uid);
-  document.getElementById('cx-label').textContent=`${p?empName(p):uid} · ${fmtShort(ds)} · ${shiftOf(uid,ds)} generates +1 CP`;
-  openModal('modal-cextra');
-}
-async function saveCExtra(sh){
-  if(!_cx) return; await setMeta(_cx.uid,_cx.ds,{extra:sh});
-  closeModal('modal-cextra'); toast(`Added shift ${sh} saved · +1 CP`); const c=_cx; _cx=null;
-  await reopenDoneFor(c.uid,[c.ds]); renderRoster(); refreshAlertBadge(); if(curPage()==='alerts') renderAlerts();
-  if(SICK_BASES.includes(parseCode(shiftOf(c.uid,c.ds)).base)) promptSL(c.uid,c.ds);
-}
-// SL occurrence decision
-let _slCtx=null;
-function promptSL(uid,ds){
-  const occ=slOccurrences(uid).find(o=>o.days.includes(ds)); if(!occ) return;
-  const p=PLANNERS.find(x=>x.uid===uid);
-  _slCtx={uid,key:occ.key};
-  document.getElementById('sl-title').textContent=`SL occurrence #${occ.num} for ${occ.year}`;
-  document.getElementById('sl-label').innerHTML=`<b>${p?empName(p):uid}</b><br>${fmtShort(occ.start)} → ${fmtShort(occ.end)} · <b>${occ.days.length}</b> SL day${occ.days.length===1?'':'s'}${occ.decision?`<br>Current decision: <b>${occ.decision}</b>`:''}`;
-  openModal('modal-sl');
-}
-async function saveSL(val){
-  if(!_slCtx) return; await setSLDecision(_slCtx.uid,_slCtx.key,val);
-  closeModal('modal-sl'); toast(`SL decision saved: ${val}`); _slCtx=null; refreshAlertBadge();
-  if(curPage()==='alerts') renderAlerts(); if(curPage()==='payroll') renderPayroll();
-}
-
-// ══════════════ TEAMS UPLOAD (protect manual entries) ══════════════
-let _teamsReport=null;
-handleTeamsUpload=function(e){
-  const f=e.target.files[0]; if(!f) return;
-  _showUploadBusy('teams-busy','Parsing '+f.name+' …');
-  const reader=new FileReader();
-  reader.onload=ev=>{ setTimeout(()=>{ try{
-    const wb=XLSX.read(ev.target.result,{type:'array'});
-    const sheetName=wb.SheetNames.find(n=>n.toLowerCase().includes('shift'))||wb.SheetNames[0];
-    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:''});
-    const byEmail={}; PLANNERS.forEach(p=>{ if(p.email) byEmail[p.email.toLowerCase().trim()]=p; });
-    const items=[], unknownEmp={}, badCodes=[], badSeen={}; let minD='9999', maxD='0000';
-    rows.forEach(row=>{
-      const email=(row[1]||'').toString().trim().toLowerCase(); const rawDate=row[3]; const rawCode=(row[8]||'').toString().trim();
-      if(!email||!rawDate||!email.includes('@')) return;
-      let ds='';
-      if(typeof rawDate==='number'){ const d=XLSX.SSF.parse_date_code(rawDate); ds=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; }
-      else { const d=new Date(rawDate); if(isNaN(d)) return; ds=ymd(d); }
-      const p=byEmail[email];
-      if(!p){ unknownEmp[email]=(row[0]||email).toString(); return; }
-      if(!rawCode) return;
-      if(ds<minD) minD=ds; if(ds>maxD) maxD=ds;
-      const err=validateCode(rawCode);
-      if(err){ badCodes.push({name:empName(p),date:ds,code:rawCode,err}); badSeen[p.uid+'|'+ds]=1; return; }
-      items.push({uid:p.uid,name:empName(p),date:ds,code:normalizeCode(rawCode)});
-    });
-    _teamsQueue=[]; _teamsConflicts=[];
-    const seen=Object.assign({},badSeen);
-    items.forEach(it=>{
-      seen[it.uid+'|'+it.date]=1;
-      const existing=shiftOf(it.uid,it.date);
-      if(!existing){ _teamsQueue.push(it); return; }
-      if(normalizeCode(existing)===it.code) return; // identical
-      _teamsConflicts.push({...it,existing,manual:isManual(it.uid,it.date),choice:null});
-    });
-    // day empty in the new file but filled in the platform
-    const inFile=new Set(items.map(i=>i.uid));
-    inFile.forEach(uid=>{ const p=PLANNERS.find(x=>x.uid===uid);
-      eachDay(minD,maxD,ds=>{ const ex=shiftOf(uid,ds); if(ex && !seen[uid+'|'+ds]) _teamsConflicts.push({uid,name:empName(p),date:ds,code:'',existing:ex,manual:isManual(uid,ds),blank:true,choice:null}); });
-    });
-    _teamsConflicts.sort((a,b)=>a.name.localeCompare(b.name)||a.date.localeCompare(b.date));
-    // active employees with no roster in the file
-    const missing = minD<=maxD ? PLANNERS.filter(p=>!EXCLUDED_POS.includes(p.position)&&!inFile.has(p.uid)&&spcWindows(p).some(([a,b])=>a<=maxD&&b>=minD)) : [];
-    _teamsReport={minD,maxD,unknown:Object.values(unknownEmp),badCodes,missing:missing.map(empName)};
-    const st=document.getElementById('teams-stats'); st.style.display='block';
-    st.innerHTML=`<div class="upload-progress">📅 ${minD<=maxD?fmtShort(minD)+' → '+fmtShort(maxD):'No dates'} · ✓ <b>${_teamsQueue.length}</b> new · 🔄 <b>${_teamsConflicts.length}</b> differences to decide</div>`+
-      (_teamsReport.unknown.length?`<div class="imp-warn">⚠ <b>${_teamsReport.unknown.length}</b> unknown employee(s) skipped — add them to the Employees Registry, then upload again:<br>${_teamsReport.unknown.join(', ')}</div>`:'')+
-      (badCodes.length?`<div class="imp-warn">⚠ <b>${badCodes.length}</b> day(s) skipped — unknown or removed code (fix manually):<br>${badCodes.slice(0,40).map(b=>`${b.name} · ${b.date} · <b>${b.code}</b>`).join('<br>')}${badCodes.length>40?'<br>…':''}</div>`:'')+
-      (_teamsReport.missing.length?`<div class="imp-warn">⚠ Active employee(s) with <b>no roster</b> in this file: ${_teamsReport.missing.join(', ')}</div>`:'');
-    if(_teamsConflicts.length){ _buildConflictTable('teams'); document.getElementById('teams-conflict-wrap').style.display='block'; document.getElementById('teams-noconflict-wrap').style.display='none'; }
-    else { document.getElementById('teams-conflict-wrap').style.display='none'; document.getElementById('teams-noconflict-wrap').style.display='block'; }
-    _hideUploadBusy('teams-busy');
-  }catch(err){ _hideUploadBusy('teams-busy'); toast('Error parsing file: '+err.message,'err'); } },0); };
-  reader.readAsArrayBuffer(f);
-};
-const _v1BuildConflict=_buildConflictTable;
-_buildConflictTable=function(type){
-  if(type!=='teams') return _v1BuildConflict(type);
-  const tb=document.getElementById('teams-conflict-body'); tb.innerHTML='';
-  _teamsConflicts.forEach((c,i)=>{
-    const tr=document.createElement('tr');
-    tr.innerHTML=`<td>${c.name}</td><td>${c.date}</td>
-      <td><span class="shift-pill">${c.existing}</span> ${c.manual?'<span class="src-tag man">MANUAL</span>':'<span class="src-tag">TEAMS</span>'}</td>
-      <td>${c.blank?'<span class="src-tag">EMPTY IN FILE</span>':`<span class="shift-pill">${c.code}</span>`}</td>
-      <td><button class="conf-btn conf-keep" id="ck-teams-${i}" onclick="_pickConflict('teams',${i},'keep')" style="opacity:${c.choice==='keep'?1:.4}">${c.manual?'Keep Manual':'Keep'}</button>
-          <button class="conf-btn conf-use" id="cu-teams-${i}" onclick="_pickConflict('teams',${i},'use')" style="opacity:${c.choice==='use'?1:.4}">${c.blank?'Clear day':'Use Teams'}</button></td>`;
-    tb.appendChild(tr);
-  });
-};
-applyTeamsImport=async function(){
-  const unresolved=_teamsConflicts.filter(c=>!c.choice).length;
-  if(unresolved){ toast(`Choose Keep or Use for every difference first (${unresolved} remaining)`,'warn'); return; }
-  const toWrite=[..._teamsQueue, ..._teamsConflicts.filter(c=>c.choice==='use')];
-  if(!toWrite.length){ toast('Nothing to save','warn'); return; }
-  if(!confirm(`Save ${toWrite.length} roster change(s) from Teams?\n${_teamsConflicts.filter(c=>c.choice==='keep').length} existing value(s) kept.`)) return;
-  _showUploadBusy('teams-busy',`Saving ${toWrite.length} shifts …`);
-  try{
-    for(let i=0;i<toWrite.length;i+=400){
-      const batch=db.batch();
-      toWrite.slice(i,i+400).forEach(it=>batch.set(db.collection('shifts').doc(it.uid),{[it.date]:it.code?it.code:FV().delete()},{merge:true}));
-      await batch.commit();
-    }
-    const metaUpd={}; const byUid={};
-    toWrite.forEach(it=>{
-      if(!SHIFTS[it.uid]) SHIFTS[it.uid]={};
-      if(it.code) SHIFTS[it.uid][it.date]=it.code; else delete SHIFTS[it.uid][it.date];
-      if(WFM.meta[it.uid]&&WFM.meta[it.uid][it.date]){ // now a Teams value: drop manual flag, keep /C info only if still /C
-        const keepEx=parseCode(it.code).mods.includes('C')?WFM.meta[it.uid][it.date].extra:'';
-        if(keepEx){ WFM.meta[it.uid][it.date]={extra:keepEx}; } else delete WFM.meta[it.uid][it.date];
-        if(!metaUpd[it.uid]) metaUpd[it.uid]={};
-        metaUpd[it.uid][it.date]=keepEx?{extra:keepEx}:FV().delete();
-      }
-      (byUid[it.uid]=byUid[it.uid]||[]).push(it.date);
-    });
-    if(Object.keys(metaUpd).length) await db.collection('settings').doc('wfm_shift_meta').set(metaUpd,{merge:true});
-    for(const uid in byUid) await reopenDoneFor(uid,byUid[uid]);
-    _hideUploadBusy('teams-busy');
-    const cNew=toWrite.filter(i=>parseCode(i.code).mods.includes('C')&&!cExtra(i.uid,i.date)).length;
-    const lNew=toWrite.filter(i=>parseCode(i.code).mods.includes('L')&&!lateHours(i.uid,i.date)).length;
-    const sNew=toWrite.filter(i=>SICK_BASES.includes(parseCode(i.code).base)).length;
-    toast(`✅ Saved ${toWrite.length} shifts`+(cNew||lNew||sNew?` · see Alerts (${cNew} /C, ${lNew} /L, ${sNew} SL)`:''));
-    ['teams-conflict-wrap','teams-noconflict-wrap','teams-stats'].forEach(id=>document.getElementById(id).style.display='none');
-    document.getElementById('teamsFile').value=''; _teamsQueue=[]; _teamsConflicts=[];
-    refreshAlertBadge();
-  }catch(err){ _hideUploadBusy('teams-busy'); toast('Save failed: '+err.message,'err'); }
-};
-
-// ══════════════ EMPLOYEE HISTORY INTEGRITY ══════════════
-const _v1SavePlanner=savePlanner;
-savePlanner=async function(){
-  if(editingUID){
-    const p=PLANNERS.find(x=>x.uid===editingUID);
-    if(p){
-      if(!Array.isArray(p.history)) p.history=_buildInitialHistory(p);
-      const newPos=document.getElementById('f-pos').value, newHire=document.getElementById('f-hire').value;
-      if(newHire && newHire!==dsOf(p.hireDate)){
-        const h=p.history.find(e=>e.type==='hired'); if(h) h.date=newHire;
-      }
-      if(newPos && newPos!==p.position){
-        const eff=prompt(`Position change ${p.position} → ${newPos}\nEffective date (YYYY-MM-DD) — it will be saved in Employee History:`,todayDs());
-        if(!eff||!/^\d{4}-\d{2}-\d{2}$/.test(eff)){ toast('Position change cancelled — effective date required','err'); return; }
-        if(eff<(newHire||dsOf(p.hireDate))){ toast('Effective date cannot be before the Hiring Date','err'); return; }
-        p.history.push({eventId:'ev'+Date.now(),type:'promoted',date:eff,fromPosition:p.position||'',toPosition:newPos,fromLevel:p.jobLevel||'',toLevel:document.getElementById('f-joblevel').value||'',notes:'Recorded from employee edit',recordedAt:new Date().toISOString()});
-        if(!posIsSPC(newPos)){ p.status='other'; p.exitDate=eff; }
-        else if(!posIsSPC(p.position)){ p.status='active'; p._clearExit=true; }
-      }
-    }
-  }
-  const uid=editingUID; const p=uid&&PLANNERS.find(x=>x.uid===uid); const clear=p&&p._clearExit;
-  await _v1SavePlanner();
-  if(clear){ const q=PLANNERS.find(x=>x.uid===uid); if(q){ await db.collection('planners').doc(q._id).update({status:'active',exitDate:FV().delete(),exitYear:FV().delete()}); await loadPlanners(); renderPlanners(); } }
-  refreshAlertBadge();
-};
-const _v1SaveExit=saveExit;
-saveExit=async function(){
-  const p=PLANNERS.find(x=>x.uid===exitUID); if(!p) return;
-  const dt=document.getElementById('exit-date').value;
-  const st=document.getElementById('exit-type').value.startsWith('terminated')?'terminated':'resigned';
-  if(!dt){ toast('Exit date is required','err'); return; }
-  if(dsOf(p.hireDate)&&dt<dsOf(p.hireDate)){ toast('Exit date cannot be before the Hiring Date','err'); return; }
-  if(sortedHistory(p).some(e=>e.type===st)){ toast(`A ${st} event already exists for this employee`,'err'); return; }
-  const fromPos=p.position||'';
-  await _v1SaveExit();
-  const q=PLANNERS.find(x=>x.uid===exitUID)||PLANNERS.find(x=>x._id===p._id);
-  if(q&&Array.isArray(q.history)){ const e=[...q.history].reverse().find(x=>x.type===st&&x.date===dt); if(e&&!e.fromPosition){ e.fromPosition=fromPos; e.eventId=e.eventId||('ev'+Date.now()); await db.collection('planners').doc(q._id).update({history:q.history}); } }
-  refreshAlertBadge();
-};
-const _v1SavePromotion=savePromotion;
-savePromotion=async function(){
-  const p=PLANNERS.find(x=>x.uid===promoteUID); if(!p) return;
-  const dt=document.getElementById('promote-date').value;
-  if(dt&&dsOf(p.hireDate)&&dt<dsOf(p.hireDate)){ toast('Date cannot be before the Hiring Date','err'); return; }
-  if(dt&&(p.status==='resigned'||p.status==='terminated')&&dsOf(p.exitDate)&&dt>dsOf(p.exitDate)){ toast('Employee already exited — movement not allowed after exit','err'); return; }
-  const wasOther=!posIsSPC(p.position); const id=p._id;
-  await _v1SavePromotion();
-  const q=PLANNERS.find(x=>x._id===id);
-  if(wasOther && q && posIsSPC(q.position)){ // back into SPC from Other
-    await db.collection('planners').doc(id).update({status:'active',exitDate:FV().delete(),exitYear:FV().delete()});
-    await loadPlanners(); renderPlanners(); renderTurnaround();
-  }
-  refreshAlertBadge();
-};
-async function repairHistory(uid){
-  const p=PLANNERS.find(x=>x.uid===uid); if(!p) return;
-  const h=Array.isArray(p.history)?[...p.history]:[];
-  if(!h.some(e=>e.type==='hired') && p.hireDate){ h.unshift({eventId:'ev'+Date.now(),type:'hired',date:dsOf(p.hireDate),position:posIsSPC(p.position)?p.position:'Other',jobLevel:p.jobLevel||'',notes:'Initial hire record (saved)',recordedAt:new Date().toISOString()}); }
-  await db.collection('planners').doc(p._id).update({history:h}); await loadPlanners(); toast('History saved ✓'); renderAlerts(); refreshAlertBadge();
-}
-
-// ══════════════ LEAVE TRACKER ══════════════
-renderLeaves=function(){
-  const y=document.getElementById('lv-year').value||String(new Date().getFullYear());
-  const q=(document.getElementById('lv-search').value||'').toLowerCase();
-  const list=PLANNERS.filter(p=>!EXCLUDED_POS.includes(p.position)&&spcWindows(p).some(([a,b])=>a<=`${y}-12-31`&&b>=`${y}-01-01`))
-    .filter(p=>!q||empName(p).toLowerCase().includes(q));
-  const col=v=>v<0?'var(--red)':v<3?'var(--amber)':'var(--accent2)';
-  document.getElementById('lv-tbody').innerHTML=list.map(p=>{
-    const s=leaveSummary(p,y); if(!s) return `<tr><td>${empName(p)}</td><td colspan="10" style="color:var(--red)">Missing Hiring Date</td></tr>`;
-    const cp=cpLedger(p).balance; const exp=s.expiring.reduce((a,l)=>a+l.rem,0);
-    return `<tr>
-      <td style="font-weight:600">${empName(p)}</td><td><span class="uid-badge">${p.uid}</span></td><td>${posBadge(positionAt(p,todayDs()))}</td>
-      <td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td>
-      <td>${s.accruedYTD.toFixed(2)}</td><td>${s.taken}</td><td>${s.expiredYTD?'<span style="color:var(--red)">-'+s.expiredYTD.toFixed(2)+'</span>':'—'}</td>
-      <td style="font-weight:800;color:${col(s.ytdBalance)}">${s.ytdBalance.toFixed(2)}</td>
-      <td style="font-weight:700;color:${col(s.fullBalance)}">${s.fullBalance.toFixed(2)}</td>
-      <td>${exp>0?`<span class="chip warn" title="${s.expiring.map(l=>l.label+': '+l.rem.toFixed(2)+'d on '+l.exp).join(' | ')}">${exp.toFixed(2)}d</span>`:'—'}</td>
-      <td style="font-weight:700;color:${cp<0?'var(--red)':'var(--text)'}">${cp}</td>
-    </tr>`;
-  }).join('')||'<tr><td colspan="11" style="text-align:center;padding:24px;color:var(--text3)">No employees</td></tr>';
-};
-
-// ══════════════ PAYROLL ══════════════
-let _payTab='ta';
-function setPayrollTab(t){ _payTab=t; ['ta','ph'].forEach(x=>{ document.getElementById('paypanel-'+x).style.display=x===t?'block':'none'; document.getElementById('paytab-'+x).classList.toggle('active',x===t); }); }
-function curPayroll(){ return payrollPeriod(parseInt(document.getElementById('pay-year').value),parseInt(document.getElementById('pay-month').value)); }
-function payrollData(){
-  const P=curPayroll();
-  const rows=payrollEmployees(P.from,P.to).map(p=>({p,x:payrollLine(p,P.from,P.to),done:!!(WFM.done[P.key]&&WFM.done[P.key][p.uid])}))
-    .sort((a,b)=>(a.p.order??999)-(b.p.order??999));
-  return {P,rows};
-}
-renderPayroll=function(){
-  const tb=document.getElementById('payroll-tbody'); if(!tb||!document.getElementById('pay-month')) return;
-  const {P,rows}=payrollData();
-  const fmt=n=>Number.isInteger(n)?n:n.toFixed(2);
-  document.getElementById('pay-period-label').textContent=`Payroll period: ${fmtShort(P.from)} → ${fmtShort(P.to)}`;
-  const doneN=rows.filter(r=>r.done).length;
-  document.getElementById('pay-kpis').innerHTML=`
-    <div class="kpi"><span>Employees</span><b>${rows.length}</b></div>
-    <div class="kpi"><span>Total Annual Leave Days</span><b>${rows.reduce((s,r)=>s+r.x.al,0)}</b></div>
-    <div class="kpi"><span>Total Sick Leave Days</span><b>${rows.reduce((s,r)=>s+r.x.sl,0)}</b></div>
-    <div class="kpi"><span>Validated</span><b style="color:${doneN===rows.length&&rows.length?'var(--accent2)':'var(--amber)'}">${doneN} / ${rows.length}</b></div>
-    <div class="kpi"><span>Public Holiday hours worked</span><b>${fmt(rows.reduce((s,r)=>s+r.x.phTotal,0))}</b></div>`;
-  tb.innerHTML=rows.map(({p,x,done})=>{
-    const blocked=x.blockers.length>0;
-    const reopened=WFM.reopened[P.key]&&WFM.reopened[P.key][p.uid];
-    return `<tr class="${reopened&&!done?'row-reopen':''}">
-      <td class="mono">${p.payrollId||''}</td><td style="font-weight:600;white-space:nowrap">${empName(p)}</td><td>Operations</td><td>W</td>
-      <td>${x.position}</td><td>${x.status}</td>
-      <td class="num strong">${x.effective}</td><td class="num">${x.al}</td><td class="num">${x.special}</td>
-      <td class="num">${x.sl?`<a href="#" onclick="openSLFor('${p.uid}','${P.from}','${P.to}');return false">${x.sl}</a>`:0}</td>
-      <td class="num">${x.lti}</td><td class="num">${x.sd}</td><td class="num">${x.abs}</td><td class="num">${x.bt}</td>
-      <td class="num">${x.ph}</td><td class="num">${x.off}</td><td class="num">${x.total}</td>
-      <td class="num" style="color:${x.late?'var(--red)':'inherit'}">${x.late?fmt(x.late):0}</td>
-      <td style="font-size:10.5px;min-width:200px">${x.slText||''}</td>
-      <td style="white-space:nowrap">
-        <button class="done-btn ${done?'done':''} ${blocked?'blocked':''}" ${blocked?`title="${x.blockers.join(' · ')}"`:''} onclick="togglePayDone('${p.uid}',${!done},${blocked})">${done?'DONE':blocked?'⚠ Blocked':'Mark DONE'}</button>
-        ${x.empty.length?`<button class="btn sm" title="${x.empty.join(', ')}" onclick="fillEmptyOff('${p.uid}')">Fill ${x.empty.length} empty as Off</button>`:''}
-        ${blocked?`<div class="subtle" style="color:var(--red)">${x.blockers.join(' · ')}</div>`:''}
-      </td></tr>`;
-  }).join('')||'<tr><td colspan="20" style="text-align:center;padding:30px;color:var(--text3)">No employees in this period</td></tr>';
-  // Worked Public Holidays
-  const phRows=rows.map(({p,x})=>({p,x}));
-  document.getElementById('ph-kpis').innerHTML=`
-    <div class="kpi"><span>Employees</span><b>${rows.length}</b></div>
-    <div class="kpi"><span>Entries</span><b>${phRows.filter(r=>r.x.phTotal>0).length}</b></div>
-    <div class="kpi"><span>Total Worked Hours</span><b>${fmt(phRows.reduce((s,r)=>s+r.x.phTotal,0))}</b></div>
-    <div class="kpi wide"><span>Public Holidays in period</span><b style="font-size:12px">${Object.keys(ALL_HOL).filter(d=>d>=P.from&&d<=P.to).sort().map(d=>fmtShort(d)+' — '+phName(d)).join(' · ')||'None'}</b></div>`;
-  document.getElementById('payroll-ph-body').innerHTML=phRows.map(({p,x})=>`<tr>
-      <td class="mono">${p.payrollId||''}</td><td style="font-weight:600">${empName(p)}</td><td>${x.position}</td><td>Operations</td>
-      <td>${x.phWorkedDates.map(d=>`<span class="chip" title="${phName(d)}">${fmtShort(d)} · ${fmt(x.phHours[d])}h</span>`).join(' ')||'—'}</td>
-      <td class="num strong">${fmt(x.phTotal)}</td></tr>`).join('');
-  setPayrollTab(_payTab);
-};
-async function togglePayDone(uid,val,blocked){
-  if(val&&blocked){ toast('Resolve the blockers first (empty days, Late Hours, /C added shift, SL decision)','err'); return; }
-  await setDone(curPayroll().key,uid,val); renderPayroll(); refreshAlertBadge();
-}
-async function fillEmptyOff(uid){
-  const P=curPayroll(); const p=PLANNERS.find(x=>x.uid===uid); const x=payrollLine(p,P.from,P.to);
-  if(!x.empty.length) return;
-  if(!confirm(`Set ${x.empty.length} empty day(s) for ${empName(p)} to Off?\n${x.empty.join(', ')}`)) return;
-  const upd={}; x.empty.forEach(ds=>{ upd[ds]='Off'; SHIFTS[uid]=SHIFTS[uid]||{}; SHIFTS[uid][ds]='Off'; });
-  await db.collection('shifts').doc(uid).set(upd,{merge:true});
-  for(const ds of x.empty) await setMeta(uid,ds,{src:'manual',at:new Date().toISOString()});
-  toast('Empty days set to Off ✓'); renderPayroll(); refreshAlertBadge();
-}
-function openSLFor(uid,from,to){ const o=slOccurrences(uid).find(o=>o.days.some(d=>d>=from&&d<=to)&&!o.decision)||slOccurrences(uid).find(o=>o.days.some(d=>d>=from&&d<=to)); if(o) promptSL(uid,o.start); }
-function exportPayrollWorkbook(){
-  const {P,rows}=payrollData();
-  const notDone=rows.filter(r=>!r.done);
-  if(notDone.length){ toast(`Export blocked — ${notDone.length} line(s) not DONE: ${notDone.slice(0,5).map(r=>empName(r.p)).join(', ')}${notDone.length>5?'…':''}`,'err'); return; }
-  const month=toD(P.to).toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-  const periodTxt=`Payroll period: ${toD(P.from).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})} to ${toD(P.to).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}  |  Classification: Confidential`;
-  const H1=['ID','Full Name','Department','Category','Position','Employee Status','Effective WD','AL','ML, DL, BL, CSL','S.L','LTI','Suspension','Injustified Absence','Mission, Travel','Public Holiday','Off','Total days','Late Hours','Sick Leave Payment Decision.','Please confirm'];
-  const a1=[['APM TERMINALS TBC','','','TIME & ATTENDANCE | FINANCE','','','','','','PAYROLL MONTH','','','',month],[],['','','',periodTxt],[],
-    ['EMPLOYEES '+rows.length,'','','TOTAL ANNUAL LEAVE DAYS '+rows.reduce((s,r)=>s+r.x.al,0),'','','TOTAL SICK LEAVE DAYS '+rows.reduce((s,r)=>s+r.x.sl,0),'','','VALIDATED '+rows.length],[],[],H1];
-  rows.forEach(({p,x})=>a1.push([String(p.payrollId||''),empName(p),'Operations','W',x.position,x.status,x.effective,x.al,x.special,x.sl,x.lti,x.sd,x.abs,x.bt,x.ph,x.off,x.total,+x.late.toFixed(2),x.slText,'DONE']));
-  const a2=[['APM TERMINALS TBC','','WORKED PUBLIC HOLIDAYS','','PAYROLL MONTH',month],[],[periodTxt],[],
-    ['EMPLOYEES '+rows.length,'','ENTRIES '+rows.filter(r=>r.x.phTotal>0).length,'','TOTAL WORKED HOURS '+rows.reduce((s,r)=>s+r.x.phTotal,0)],[],[],
-    ['ID','Full Name','Position','Department','Public Holiday','Worked Hours']];
-  rows.forEach(({p,x})=>a2.push([String(p.payrollId||''),empName(p),x.position,'Operations',x.phWorkedDates.map(d=>fmtShort(d)+' — '+phName(d)).join(', '),+x.phTotal.toFixed(2)]));
-  const wb=XLSX.utils.book_new();
-  const s1=XLSX.utils.aoa_to_sheet(a1); s1['!cols']=[8,26,12,9,22,16,11,6,14,6,6,10,12,12,12,6,10,10,48,12].map(w=>({wch:w}));
-  const s2=XLSX.utils.aoa_to_sheet(a2); s2['!cols']=[8,26,22,12,50,13].map(w=>({wch:w}));
-  // keep Payroll IDs as text (leading zeros)
-  [s1,s2].forEach(s=>{ for(let r=8;r<8+rows.length;r++){ const c=s['A'+(r+1)]; if(c){ c.t='s'; c.z='@'; } } });
-  XLSX.utils.book_append_sheet(wb,s1,'T&A SPC'); XLSX.utils.book_append_sheet(wb,s2,'Worked Public Holidays');
-  XLSX.writeFile(wb,`${month} time & attendance sheet (SPC).xlsx`);
-}
-
-// ══════════════ ALERTS ══════════════
-function buildAlerts(){
-  const out=[]; const today=todayDs(); const y=today.slice(0,4); const P=periodOfDate(today);
-  const add=(sev,cat,msg,act='')=>out.push({sev,cat,msg,act});
-  const people=PLANNERS.filter(p=>!EXCLUDED_POS.includes(p.position));
-  people.forEach(p=>{
-    const nm=`<b>${empName(p)}</b>`; const active=inSPC(p,today);
-    // Employee history
-    historyIssues(p).forEach(i=>add('high','History',`${nm}: ${i}`, i.startsWith('No "Hired"')?`<button class="btn sm primary" onclick="repairHistory('${p.uid}')">Save history</button>`:`<button class="btn sm" onclick="showPage('planners')">Open</button>`));
-    const sh=SHIFTS[p.uid]||{};
-    Object.keys(sh).filter(ds=>ds>=`${+y-1}-01-01`).sort().forEach(ds=>{
-      const code=sh[ds]; const {base,mods}=parseCode(code);
-      if(mods.includes('L')&&!lateHours(p.uid,ds)) add('high','Lateness',`${nm} · ${fmtShort(ds)} · ${code}: Late Hours not entered`,`<button class="btn sm primary" onclick="quickLate('${p.uid}','${ds}')">Enter hours</button>`);
-      if(mods.includes('C')&&!cExtra(p.uid,ds)) add('high','Double shift /C',`${nm} · ${fmtShort(ds)} · ${code}: select the added shift`,['M','A','N'].map(s=>`<button class="btn sm" onclick="_cx={uid:'${p.uid}',ds:'${ds}'};saveCExtra('${s}')">${s}</button>`).join(''));
-      if((base==='CAL'||base==='EL')&&isPH(ds)) add('high','Public Holiday',`${nm} · ${fmtShort(ds)} (${phName(ds)}): ${base} on a Public Holiday`,`<button class="btn sm primary" onclick="convertToPH('${p.uid}','${ds}')">Change to PH</button>`);
-    });
-    slOccurrences(p.uid).filter(o=>!o.decision&&o.end>=`${+y-1}-01-01`).forEach(o=>add('high','Sick Leave',`${nm}: SL occurrence #${o.num} for ${o.year} · ${fmtShort(o.start)} → ${fmtShort(o.end)} (${o.days.length} day${o.days.length===1?'':'s'}) — decision pending`,`<button class="btn sm primary" onclick="_slCtx={uid:'${p.uid}',key:'${o.key}'};saveSL('Paid')">Paid</button><button class="btn sm danger" onclick="_slCtx={uid:'${p.uid}',key:'${o.key}'};saveSL('Not Paid')">Not Paid</button>`));
-    if(!active) return;
-    // CP balance
-    const cp=cpLedger(p); if(cp.balance<0) add('warn','CP balance',`${nm}: CP balance is ${cp.balance} (CP rostered without balance${cp.negDays.length?' — '+cp.negDays.slice(-3).map(fmtShort).join(', '):''})`);
-    // OFF tracking
-    const ot=offTracking(p,y);
-    if(ot.balance!==0){
-      const last=ot.deviations.slice(-3).map(b=>`${fmtShort(b.start)}: ${b.worked} worked → ${b.given} Off (expected ${b.expected})`).join('<br>');
-      add(today.slice(5,7)==='12'?'high':'warn','OFF balance',`${nm}: ${ot.balance>0?`<b>${ot.balance}</b> OFF owed`:`<b>${-ot.balance}</b> extra OFF given`} in ${y} — must be settled before 31 Dec<div class="subtle">${last}</div>`);
-    }
-    // Leave
-    const ls=leaveSummary(p,y);
-    if(ls){
-      ls.expiring.forEach(l=>add('warn','Leave expiry',`${nm}: <b>${l.rem.toFixed(2)}d</b> (accrued ${l.label}) will be removed on ${fmtShort(l.exp)}`,`<button class="btn sm" onclick="showPage('leaves')">Leave Tracker</button>`));
-      if(ls.ytdBalance<0) add('warn','Leave balance',`${nm}: leave balance is negative (${ls.ytdBalance.toFixed(2)}d)`);
-    }
-    // Payroll: current period
-    const x=payrollLine(p,P.from,P.to);
-    if(x.empty.length) add('warn','Empty roster',`${nm}: ${x.empty.length} empty roster day(s) in payroll period ${fmtShort(P.from)} → ${fmtShort(P.to)}`,`<button class="btn sm" onclick="showPage('payroll')">Payroll</button>`);
-  });
-  Object.entries(WFM.reopened||{}).forEach(([key,m])=>Object.keys(m||{}).forEach(uid=>{ const p=PLANNERS.find(x=>x.uid===uid); add('high','Payroll',`<b>${p?empName(p):uid}</b>: Payroll line reopened after a roster correction (${key.replace('_',' → ')}) — review and mark DONE again`,`<button class="btn sm" onclick="showPage('payroll')">Payroll</button>`); }));
-  return out;
-}
-let _alertFilter='All';
-function refreshAlertBadge(){ try{ const n=buildAlerts().length; const b=document.getElementById('alert-badge'); if(b){ b.textContent=n; b.style.display=n?'inline-flex':'none'; } }catch(e){ console.warn(e); } }
-function renderAlerts(){
-  const all=buildAlerts(); const cats=['All',...new Set(all.map(a=>a.cat))];
-  if(!cats.includes(_alertFilter)) _alertFilter='All';
-  const list=_alertFilter==='All'?all:all.filter(a=>a.cat===_alertFilter);
-  document.getElementById('alert-kpis').innerHTML=`
-    <div class="kpi"><span>Open alerts</span><b>${all.length}</b></div>
-    <div class="kpi"><span>High priority</span><b style="color:var(--red)">${all.filter(a=>a.sev==='high').length}</b></div>
-    <div class="kpi"><span>To review</span><b style="color:var(--amber)">${all.filter(a=>a.sev!=='high').length}</b></div>
-    <div class="kpi"><span>Current payroll</span><b style="font-size:13px">${(()=>{const P=periodOfDate(todayDs());return fmtShort(P.from)+' → '+fmtShort(P.to);})()}</b></div>`;
-  document.getElementById('alert-chips').innerHTML=cats.map(c=>`<button class="achip${c===_alertFilter?' on':''}" onclick="_alertFilter='${c}';renderAlerts()">${c} <b>${c==='All'?all.length:all.filter(a=>a.cat===c).length}</b></button>`).join('');
-  document.getElementById('alerts-list').innerHTML=list.length?list.map(a=>`<div class="alert-row ${a.sev}"><div class="alert-type">${a.cat}</div><div class="alert-msg">${a.msg}</div><div class="alert-act">${a.act}</div></div>`).join('')
-    :'<div class="empty-ok">✓ No open alerts</div>';
-  refreshAlertBadge();
-}
-async function convertToPH(uid,ds){ epCtx={uid,ds,base:'PH',mods:[]}; await saveShift('PH'); renderAlerts(); }
-async function quickLate(uid,ds){
-  const v=prompt(`Late Hours for ${shiftOf(uid,ds)} on ${ds} (e.g. 1.5):`,''); if(v===null) return;
-  const h=parseFloat(String(v).replace(',','.')); if(!(h>0)){ toast('Enter a number of hours','err'); return; }
-  if(!LATE_HOURS[uid]) LATE_HOURS[uid]={}; LATE_HOURS[uid][ds]=h.toFixed(2);
-  await db.collection('late_hours').doc(uid).set({[ds]:h.toFixed(2)},{merge:true});
-  await reopenDoneFor(uid,[ds]); toast(`Lateness recorded: ${h.toFixed(2)}h`); renderAlerts();
-}
-// Late Hours entered from the roster editor also reopen DONE
-const _v1SaveLate=saveLate;
-saveLate=async function(){ const u=epCtx.uid, d=epCtx.ds; await _v1SaveLate(); await reopenDoneFor(u,[d]); };
-
-// ══════════════ HIRING EFFORT ══════════════
-let _hView='year';
-const _v1RenderHiring=renderHiring;
-renderHiring=async function(){ await _v1RenderHiring(); renderHiringEffort(); };
-function renderHiringEffort(){
-  const el=document.getElementById('hiring-effort'); if(!el) return;
-  let rows=hiringStats(_hiringRecords,_hView);
-  HIRING_BASELINE.filter(b=>b.view===_hView&&!rows.some(r=>r.period===b.period)).forEach(b=>rows.push({...b,historical:true}));
-  rows.sort((a,b)=>a.period.localeCompare(b.period));
-  el.innerHTML=`<div class="he-head"><div><div class="he-title">Hiring Effort</div><div class="subtle">OPS Planner interview = 30 min · Intern interview = 15 min · 1 day = ${HIRING_HOURS_PER_DAY} interview hours</div></div>
-    <div class="seg">${['month','quarter','year'].map(v=>`<button class="${v===_hView?'on':''}" onclick="_hView='${v}';renderHiringEffort()">${{month:'Monthly',quarter:'Quarterly',year:'Yearly'}[v]}</button>`).join('')}</div></div>
-    <div class="he-grid"><div class="he-chart"><canvas id="he-canvas" height="230"></canvas></div>
-    <div class="he-table"><table><thead><tr><th></th><th>Interviews</th><th>Interview Time Consumption (Days)</th><th>Successful Recruitments (Count)</th><th>Termination for Performance &amp; Behaviour</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td><b>${r.period}</b>${r.historical?' <span class="subtle">historical</span>':''}</td><td class="num">${r.interviews}</td><td class="num">${(+r.days).toFixed(2)}</td><td class="num">${r.hired}</td><td class="num">${r.terms}</td></tr>`).join('')||'<tr><td colspan="5" style="text-align:center;color:var(--text3)">No interviews yet</td></tr>'}
-    </tbody></table></div></div>`;
-  if(typeof Chart==='undefined') return;
-  _initChart('he-canvas',{type:'bar',data:{labels:rows.map(r=>r.period),datasets:[
-    {label:'Interviews',data:rows.map(r=>r.interviews),backgroundColor:'#42B0D5',borderRadius:6,yAxisID:'y'},
-    {label:'Successful Recruitments',data:rows.map(r=>r.hired),backgroundColor:'#00C5B0',borderRadius:6,yAxisID:'y'},
-    {label:'Terminations (Perf. & Behaviour)',data:rows.map(r=>r.terms),backgroundColor:'#E8433A',borderRadius:6,yAxisID:'y'},
-    {type:'line',label:'Interview Time (Days)',data:rows.map(r=>+r.days),borderColor:'#E8B84B',backgroundColor:'#E8B84B',tension:.35,yAxisID:'y1',pointRadius:4}]},
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},
-      scales:{y:{beginAtZero:true,grid:{color:'rgba(0,0,0,.05)'}},y1:{beginAtZero:true,position:'right',grid:{display:false},title:{display:true,text:'Days'}}}}});
-}
-
-// ══════════════ NAVIGATION ══════════════
-function curPage(){ const a=document.querySelector('.page.active'); return a?a.id.replace('page-',''):''; }
-const _v1ShowPage=showPage;
-showPage=function(id){ _v1ShowPage(id); if(id==='alerts') renderAlerts(); if(id==='payroll') renderPayroll(); };
-
-// Payroll selectors (payroll month = 18 previous month → 17 month)
+<script id="vessel-operations-interactions">
 (function(){
-  const ys=document.getElementById('pay-year'), ms=document.getElementById('pay-month'); if(!ys||!ms) return;
-  const now=new Date(); const P=periodOfDate(ymd(now)); const cy=parseInt(P.to.slice(0,4)), cm=parseInt(P.to.slice(5,7));
-  ys.innerHTML=''; for(let y=now.getFullYear()+1;y>=2021;y--) ys.innerHTML+=`<option value="${y}" ${y===cy?'selected':''}>${y}</option>`;
-  ms.innerHTML=MONTHS.map((m,i)=>`<option value="${i+1}" ${i+1===cm?'selected':''}>${m} payroll (18 ${MONTHS[(i+11)%12]} → 17 ${m})</option>`).join('');
-  const lv=document.getElementById('lv-year'); if(lv){ lv.innerHTML=''; for(let y=now.getFullYear()+1;y>=2021;y--) lv.innerHTML+=`<option ${y===now.getFullYear()?'selected':''}>${y}</option>`; }
+ const contexts={
+  planners:'People & Position Control',roster:'Shift Coverage & Terminal Readiness',import:'Teams Roster Integration',
+  turnaround:'FTE Capacity & Turnaround',leaves:'Availability & Leave Capacity',payroll:'Time & Attendance Control',
+  organigram:'Operations Structure',hiring:'Planning Talent Pipeline',workload:'Workload & Force Management',settings:'Operational Configuration'
+ };
+ function putContext(id){
+  const page=document.getElementById('page-'+id); if(!page)return;
+  const hdr=page.querySelector('.page-hdr'); if(!hdr)return;
+  let c=hdr.querySelector('.ops-context');
+  if(!c){c=document.createElement('div');c.className='ops-context';hdr.insertBefore(c,hdr.children[1]||null)}
+  c.innerHTML='<span class="ops-live"></span><span>'+((contexts[id]||'Vessel Operations Planning'))+'</span>';
+ }
+ const originalShow=showPage;
+ showPage=function(id){originalShow(id);putContext(id)};
+ Object.keys(contexts).forEach(putContext);
+ // Top-right UTC/local operational clock: visual only.
+ const right=document.querySelector('.topbar-right');
+ if(right){const clock=document.createElement('span');clock.id='ops-clock';clock.style.cssText='font-size:9px;letter-spacing:.08em;color:rgba(220,245,247,.62);font-family:monospace;margin-right:6px';right.insertBefore(clock,right.firstChild);
+  const tick=()=>{const d=new Date();clock.textContent='OPS '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' · '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});};tick();setInterval(tick,30000)}
+ // Card entrance animation without changing calculations.
+ const ob=new MutationObserver(()=>document.querySelectorAll('.registry-card,.fte-card,.wl-card,.dash-card').forEach((el,i)=>{if(!el.dataset.seen){el.dataset.seen='1';el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:Math.min(i*35,280),easing:'ease-out',fill:'both'})}}));
+ ob.observe(document.getElementById('mainApp'),{childList:true,subtree:true});
 })();
-
 </script>
 </body></html>
