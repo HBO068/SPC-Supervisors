@@ -1,66 +1,7 @@
-<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="vessel-operations-theme">
-/* ═══════════════════════════════════════════════
-   VESSEL OPERATIONS PLANNING THEME
-   Visual layer only: no Firebase or business logic changes.
-═══════════════════════════════════════════════ */
-:root{
- --navy:#031D31;--navy2:#063452;--navy3:#0B4568;--navy4:#12658C;
- --accent:#00B7C7;--accent2:#008FA3;--gold:#FFB547;--gold2:#FFCF70;
- --bg:#EAF1F5;--bg2:#FFFFFF;--bg3:#DCE8EE;
- --text:#102A3A;--text2:#405C6B;--text3:#718995;
- --border:#CDDDE4;--border2:#ABC3CE;--r:7px;--r2:13px;
- --sea:#00B7C7;--deep:#031D31;--crane:#FFB547;--signal:#6BE8D7;
-}
-html,body{font-family:"Segoe UI",Arial,sans-serif;background:var(--bg)}
-body:before{content:"";position:fixed;inset:56px 0 0 214px;pointer-events:none;z-index:0;background-image:linear-gradient(rgba(3,29,49,.028) 1px,transparent 1px),linear-gradient(90deg,rgba(3,29,49,.028) 1px,transparent 1px);background-size:32px 32px}
-.topbar{height:64px;background:linear-gradient(100deg,#021624 0%,#052F4A 55%,#063E5C 100%);box-shadow:0 6px 24px rgba(0,20,35,.28);border-bottom:1px solid rgba(0,183,199,.35);overflow:hidden}
-.topbar:after{height:2px;background:linear-gradient(90deg,transparent,#00B7C7 20%,#6BE8D7 50%,#FFB547 80%,transparent);animation:harborScan 5s linear infinite}
-.logo{gap:9px}.logo-icon{background:linear-gradient(145deg,#00B7C7,#056584);box-shadow:0 0 18px rgba(0,183,199,.45)}
-.logo:after{content:"VESSEL OPERATIONS PLANNING";font-size:7.5px;letter-spacing:.18em;color:rgba(255,255,255,.48);margin-left:7px;border-left:1px solid rgba(255,255,255,.2);padding-left:12px}
-.harbor-strip{position:absolute;inset:0 230px 0 auto;width:370px;pointer-events:none;opacity:.72}
-.harbor-strip svg{width:100%;height:64px;display:block}
-.vessel-unit{animation:vesselMove 18s ease-in-out infinite alternate}.crane-hook{animation:hookMove 3.8s ease-in-out infinite}.radar-pulse{transform-origin:center;animation:radarPulse 2.8s ease-out infinite}
-@keyframes vesselMove{from{transform:translateX(-22px)}to{transform:translateX(42px)}}
-@keyframes hookMove{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
-@keyframes radarPulse{0%{opacity:.7;transform:scale(.3)}100%{opacity:0;transform:scale(1.7)}}
-@keyframes harborScan{from{transform:translateX(-25%)}to{transform:translateX(25%)}}
-.sidebar{background:linear-gradient(180deg,#031D31,#052C45 58%,#021624);border-right:1px solid rgba(0,183,199,.22);box-shadow:6px 0 20px rgba(0,24,40,.12)}
-.sb-lbl{color:rgba(107,232,215,.48)}.sb-item{color:rgba(214,237,240,.62)}
-.sb-item:hover{background:rgba(0,183,199,.11);color:#fff;transform:translateX(2px)}
-.sb-item.active{background:linear-gradient(90deg,rgba(0,183,199,.25),rgba(0,183,199,.04));border-left:3px solid #00D1C1;box-shadow:inset 0 0 22px rgba(0,183,199,.08)}
-.page{position:relative;z-index:1}.page-hdr{min-height:59px;background:linear-gradient(90deg,#fff 0%,#F2F8FA 100%);border-bottom:1px solid var(--border);box-shadow:0 3px 14px rgba(3,29,49,.07);padding:11px 20px}
-.page-hdr h2{font-size:16px;letter-spacing:-.02em;color:#031D31}.page-hdr h2:before{content:"";display:inline-block;width:4px;height:20px;border-radius:4px;background:linear-gradient(#00B7C7,#008FA3);vertical-align:-5px;margin-right:10px;box-shadow:0 0 10px rgba(0,183,199,.35)}
-.ops-context{display:flex;align-items:center;gap:8px;margin-left:4px;font-size:9px;text-transform:uppercase;letter-spacing:.11em;color:var(--text3)}
-.ops-live{width:7px;height:7px;border-radius:50%;background:#20D6A4;box-shadow:0 0 0 4px rgba(32,214,164,.14);animation:livePulse 1.8s ease-out infinite}
-@keyframes livePulse{0%,100%{box-shadow:0 0 0 3px rgba(32,214,164,.15)}50%{box-shadow:0 0 0 7px rgba(32,214,164,0)}}
-.btn{border-radius:8px;transition:.18s ease}.btn:hover{transform:translateY(-1px);box-shadow:0 5px 13px rgba(3,29,49,.12)}
-.btn.primary{background:linear-gradient(135deg,#00B7C7,#00869B);border-color:#00869B;box-shadow:0 4px 13px rgba(0,143,163,.25)}
-.btn.primary:hover{background:linear-gradient(135deg,#00C9D8,#007D91)}
-select,input[type=text],input[type=date],input[type=email],input[type=tel]{border-radius:8px;background:#FBFDFE}
-select:focus,input:focus{border-color:#00B7C7;box-shadow:0 0 0 3px rgba(0,183,199,.12)}
-.tbl-wrap{background:#fff}table th{background:linear-gradient(180deg,#EDF5F8,#E3EEF2);color:#17394B;letter-spacing:.025em}table td{transition:background .12s}table tbody tr:hover td{background:#F2FAFB}
-.stats-bar{background:linear-gradient(90deg,#031D31,#063E5C);color:#fff;border:none;box-shadow:0 8px 26px rgba(3,29,49,.2)}
-.stats-bar .stat,.stats-bar .stat b{color:#fff}
-.registry-card,.fte-card,.wl-card,.dash-card{border:1px solid rgba(171,195,206,.75);box-shadow:0 8px 24px rgba(3,29,49,.07);border-radius:13px;overflow:hidden}
-.registry-card:hover,.fte-card:hover,.wl-card:hover{box-shadow:0 11px 30px rgba(3,29,49,.11)}
-.roster-wrap{background:#DCE8EE}.roster-table td{background:#fff}.roster-table .ph-cell{background:linear-gradient(135deg,#FFF7DF,#FFF0BF)}
-.sp{box-shadow:0 2px 6px rgba(3,29,49,.12);transition:.15s ease}.sp:hover{transform:scale(1.06);box-shadow:0 4px 10px rgba(3,29,49,.18)}
-.year-tabs,.decision-tabs{background:#F7FAFC}.year-tab.active,.decision-tab.active{background:linear-gradient(135deg,#00B7C7,#008FA3)}
-.chart-wrap,canvas{filter:saturate(1.08)}
-.modal{border:1px solid rgba(0,183,199,.25);box-shadow:0 28px 80px rgba(0,20,35,.35);border-radius:16px}.modal h3{color:#031D31}
-.login-box{border:1px solid rgba(0,183,199,.25);box-shadow:0 30px 90px rgba(0,15,28,.48)}
-#loginScreen{background:radial-gradient(circle at 20% 20%,rgba(0,183,199,.2),transparent 38%),radial-gradient(circle at 80% 75%,rgba(255,181,71,.12),transparent 34%),linear-gradient(145deg,#011522,#03273D 55%,#06425E)}
-.login-box:after{content:"TERMINAL WORKFORCE CONTROL";display:block;margin-top:12px;font-size:8px;letter-spacing:.18em;color:#7694A4}
-/* Operational page watermark motifs */
-.page:after{content:"";position:absolute;right:24px;bottom:18px;width:170px;height:72px;opacity:.025;pointer-events:none;background:repeating-linear-gradient(90deg,#031D31 0 14px,transparent 14px 18px);clip-path:polygon(0 60%,12% 60%,15% 30%,18% 60%,32% 60%,35% 20%,38% 60%,53% 60%,56% 35%,59% 60%,100% 60%,94% 100%,8% 100%)}
-/* containers in FTE and workload tables */
-.fte-gap-pos{background:#E4F8F3!important;color:#087864!important}.fte-gap-neg{background:#FFECEE!important;color:#B52D3C!important}
-.wl-ratio-bar{background:linear-gradient(90deg,#00B7C7,#20D6A4)}.wl-ratio-bar.over{background:linear-gradient(90deg,#FFB547,#E8433A)}
-@media(max-width:1050px){.harbor-strip{display:none}.logo:after{display:none}}
-</style>
-<meta name="spc-build" content="V2-VesselOperations-DateSafe">
-</head><body>
-<title>SPC Workforce Platform · Vessel Operations Planning</title>
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style><style id="v3-theme">
+:root{--navy:#061B2C;--navy2:#0A304B;--navy3:#0D4568;--accent:#42B0D5;--accent2:#148AAE;--gold:#FF6441;--bg:#EDF3F7;--bg2:#fff;--bg3:#DFEAF0;--border:#D1E0E7;--border2:#ABC3CE;--text:#102A3A;--text2:#405C6B;--text3:#718995;--r:7px;--r2:13px}.topbar{height:60px;background:#061728;border-bottom:1px solid #244359;box-shadow:0 6px 22px rgba(0,0,0,.24)}.topbar:after{background:linear-gradient(90deg,transparent,#42B0D5,#FF6441,transparent);height:2px;animation:scan 5s linear infinite}@keyframes scan{from{transform:translateX(-20%)}to{transform:translateX(20%)}}.logo{gap:12px}.brand-apm,.brand-maersk{display:flex;align-items:center;gap:8px}.brand-apm b,.brand-maersk b{font-size:14px;color:#fff;letter-spacing:.04em}.brand-apm small{display:block;color:#9DB1BE;font-size:6px;letter-spacing:.18em}.brand-mark{width:26px;height:26px}.brand-divider{width:1px;height:32px;background:#27455B}.app-brand{font-size:12px;color:#D2E7EE}.sidebar{background:linear-gradient(180deg,#061B2C,#082A42 60%,#051624);border-right:1px solid rgba(66,176,213,.2)}.sb-item{color:rgba(220,240,245,.62)}.sb-item:hover{background:rgba(66,176,213,.1);color:#fff}.sb-item.active{background:linear-gradient(90deg,rgba(66,176,213,.25),rgba(66,176,213,.04));border-left:3px solid #42B0D5}.page-hdr{background:linear-gradient(90deg,#fff,#F3F8FA);border-bottom:1px solid var(--border)}.page-hdr h2:before{content:"";display:inline-block;width:4px;height:19px;border-radius:4px;background:#42B0D5;margin-right:9px;vertical-align:-4px}.btn{border-radius:8px}.btn.primary{background:linear-gradient(135deg,#42B0D5,#148AAE);border-color:#148AAE}.harbor-bg{position:absolute;right:200px;top:0;width:330px;height:60px;opacity:.65;pointer-events:none}.ship{animation:sail 14s ease-in-out infinite alternate}.hook{animation:hook 3s ease-in-out infinite}@keyframes sail{from{transform:translateX(-18px)}to{transform:translateX(35px)}}@keyframes hook{50%{transform:translateY(7px)}}.bulk-modal{width:min(1120px,96vw);height:min(760px,92vh);padding:0;display:flex;flex-direction:column;overflow:hidden}.bulk-head{display:flex;align-items:center;justify-content:space-between;padding:18px 20px;border-bottom:1px solid var(--border);background:linear-gradient(90deg,#F0F8FA,#fff)}.bulk-summary{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;padding:12px 18px}.bulk-kpi{border:1px solid var(--border);border-radius:10px;padding:9px 12px;background:#fff}.bulk-kpi span{font-size:9px;text-transform:uppercase;color:var(--text3);font-weight:700}.bulk-kpi b{display:block;font-size:20px;margin-top:3px}.bulk-filters{display:flex;gap:6px;padding:0 18px 10px}.bflt{border:1px solid var(--border2);border-radius:16px;background:#fff;color:var(--text2);font-size:10px;padding:4px 10px;cursor:pointer}.bflt.on{background:#061B2C;color:#fff}.bulk-table-wrap{flex:1;overflow:auto;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}.bulk-table th{position:sticky;top:0;z-index:2}.bulk-table td{font-size:11px;padding:7px 9px}.bulk-table tr.bulk-conflict td{background:#FFF8E8}.bulk-table tr.bulk-warning td{background:#FFFDF0}.bulk-table tr.bulk-skip td{color:#8A9AA3;background:#F3F6F8}.bulk-tag{display:inline-block;padding:2px 7px;border-radius:10px;font-size:9px;font-weight:800}.tag-new{background:#DCFCE7;color:#166534}.tag-conflict{background:#FFEDD5;color:#9A3412}.tag-warning{background:#FEF3C7;color:#92400E}.tag-skip{background:#E5E7EB;color:#4B5563}.bulk-choice{display:flex;gap:5px;margin-top:4px}.bulk-choice button{border:1px solid var(--border2);background:#fff;border-radius:5px;font-size:9px;padding:3px 6px;cursor:pointer}.bulk-choice button.on{background:#062E47;color:#fff;border-color:#062E47}.bulk-foot{display:flex;align-items:center;gap:8px;padding:12px 18px}.bulk-foot .subtle{margin-right:auto}.subtle{font-size:10px;color:var(--text3)}@media(max-width:900px){.harbor-bg{display:none}.bulk-summary{grid-template-columns:repeat(2,1fr)}}
+</style></head><body>
+<title>SPC Workforce Platform · Bulk Employee Upload</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
 
@@ -489,14 +430,8 @@ tbody tr:hover td{background:var(--bg3)}
 <div class="app" id="mainApp" style="display:none">
   <!-- TOPBAR -->
   <div class="topbar">
-    <div class="logo"><div class="logo-icon"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><rect x="1" y="9" width="3" height="6" rx="1" fill="var(--accent)"/><rect x="6" y="5" width="3" height="10" rx="1" fill="var(--gold2)"/><rect x="11" y="2" width="3" height="13" rx="1" fill="rgba(255,255,255,.7)"/></svg></div>SPC <span>Workforce</span><span class="topbar-tag">Operations</span></div>
-    <div class="harbor-strip" aria-hidden="true"><svg viewBox="0 0 370 64" fill="none">
-<path d="M0 50 Q35 46 70 50 T140 50 T210 50 T280 50 T370 50" stroke="#00B7C7" stroke-opacity=".35"/>
-<g stroke="#6BE8D7" stroke-opacity=".32" stroke-width="2"><path d="M28 50V17H55L45 28H31"/><path d="M55 17L77 50"/><path d="M105 50V11H136L125 23H108"/><path d="M136 11L160 50"/></g>
-<g class="crane-hook" stroke="#FFB547" stroke-opacity=".65"><path d="M43 28V39"/><path d="M43 39h5"/><path d="M123 23V38"/><path d="M123 38h5"/></g>
-<g class="vessel-unit"><path d="M176 44h126l-12 11h-99z" fill="#8ECFE2" fill-opacity=".28" stroke="#8ECFE2" stroke-opacity=".7"/><rect x="196" y="29" width="19" height="13" rx="1" fill="#FFB547" fill-opacity=".55"/><rect x="217" y="29" width="19" height="13" rx="1" fill="#00B7C7" fill-opacity=".6"/><rect x="238" y="29" width="19" height="13" rx="1" fill="#FF6441" fill-opacity=".48"/><rect x="259" y="29" width="19" height="13" rx="1" fill="#6BE8D7" fill-opacity=".55"/><path d="M284 42V20h13l9 22" stroke="#D7F3F4" stroke-opacity=".55"/></g>
-<circle class="radar-pulse" cx="336" cy="30" r="11" stroke="#6BE8D7"/><circle cx="336" cy="30" r="3" fill="#6BE8D7"/></svg></div>
-    <div class="topbar-right">
+    <div class="logo"><div class="brand-apm"><svg class="brand-mark" viewBox="0 0 32 28"><path d="M2 19L27 5v6L2 25z" fill="#FF6441"/><path d="M15 20l12-6v6l-12 6z" fill="#FF6441"/></svg><div><b>APM TERMINALS</b><small>LIFTING GLOBAL TRADE</small></div></div><span class="brand-divider"></span><div class="brand-maersk"><svg class="brand-mark" viewBox="0 0 30 30"><rect x="1" y="1" width="28" height="28" rx="4" fill="#42B0D5"/><path d="M15 5l2.2 6.7 6.8-2.1-4.1 5.7 5.8 4-7.1.1.1 7.1-4.2-5.8-5.7 4.2 2.2-6.8L4 13l6.8-2z" fill="#fff"/></svg><b>MAERSK</b></div><span class="brand-divider"></span><span class="app-brand">SPC WORKFORCE<br>VESSEL OPERATIONS PLANNING</span></div>
+    <svg class="harbor-bg" viewBox="0 0 330 60"><g stroke="#42B0D5" stroke-opacity=".35" fill="none"><path d="M8 50V17h34L32 27H11M42 17l23 33M80 50V10h40l-12 13H83M120 10l26 40" stroke-width="2"/><g class="hook"><path d="M30 27v14h5M105 23v16h5" stroke="#FFB547"/></g></g><g class="ship"><path d="M150 43h133l-13 12H166z" fill="#42B0D5" fill-opacity=".25" stroke="#8FD3E9"/><rect x="173" y="28" width="20" height="13" fill="#FF6441" fill-opacity=".6"/><rect x="195" y="28" width="20" height="13" fill="#42B0D5" fill-opacity=".7"/><rect x="217" y="28" width="20" height="13" fill="#FFB547" fill-opacity=".7"/><rect x="239" y="28" width="20" height="13" fill="#6BE8D7" fill-opacity=".6"/></g><path d="M0 54q38-6 76 0t76 0t76 0t102 0" stroke="#42B0D5" stroke-opacity=".35" fill="none"/></svg><div class="topbar-right">
       <span style="font-size:10px;color:#4A6A8A" id="top-user"></span>
       <button class="btn navy sm" onclick="doLogout()">Sign out</button>
     </div>
@@ -614,7 +549,7 @@ tbody tr:hover td{background:var(--bg3)}
               <option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option>2026</option>
             </select>
           </div>
-          <button class="btn primary" id="btn-add-emp" onclick="openAddPlanner()">+ Add Employee</button>
+          <input type="file" id="bulk-people-file" accept=".xlsx,.xls" style="display:none" onchange="handlePeopleUpload(event)"><button class="btn" id="btn-bulk-emp" onclick="document.getElementById('bulk-people-file').click()">⇧ Upload Employee List</button><button class="btn primary" id="btn-add-emp" onclick="openAddPlanner()">+ Add Employee</button>
         </div>
 
         <!-- Employee list tab -->
@@ -1297,7 +1232,7 @@ tbody tr:hover td{background:var(--bg3)}
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="mbg" id="modal-bulk-people"><div class="modal bulk-modal"><div class="bulk-head"><div><h3>Upload Employee List</h3><div class="subtle">Review first. Nothing is written to Firebase until Confirm Upload.</div></div><button class="btn sm" onclick="closeModal('modal-bulk-people')">✕</button></div><div id="bulk-summary" class="bulk-summary"></div><div class="bulk-filters"><button class="bflt on" onclick="setBulkFilter('all',this)">All</button><button class="bflt" onclick="setBulkFilter('new',this)">New</button><button class="bflt" onclick="setBulkFilter('conflict',this)">Conflicts</button><button class="bflt" onclick="setBulkFilter('warning',this)">Missing data</button><button class="bflt" onclick="setBulkFilter('skip',this)">Skipped</button></div><div class="bulk-table-wrap"><table class="bulk-table"><thead><tr><th>Excel row</th><th>Payroll ID</th><th>UID</th><th>First Name</th><th>Last Name</th><th>Hiring Date</th><th>Status / Decision</th></tr></thead><tbody id="bulk-people-body"></tbody></table></div><div class="bulk-foot"><div id="bulk-ready-note" class="subtle"></div><button class="btn" onclick="closeModal('modal-bulk-people')">Cancel</button><button class="btn primary" id="bulk-confirm-btn" onclick="confirmPeopleUpload()">Confirm Upload to Firebase</button></div></div></div><div class="toast" id="toast"></div>
 
 <script>
 // ══════════════════════════════════════
@@ -1433,15 +1368,7 @@ function fmtDate(d){
   const MONTHS_FR=['jan.','fév.','mar.','avr.','mai','jun.','jul.','aoû.','sep.','oct.','nov.','déc.'];
   return `${String(day).padStart(2,'0')} ${MONTHS_FR[m-1]} ${y}`;
 }
-// Calendar-date helper: calendar dates are never converted through UTC.
-function calendarDate(v){
-  if(!v) return '';
-  if(typeof v==='string') return v.slice(0,10);
-  const d=v.toDate?v.toDate():v;
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-function todayCalendarDate(){ return calendarDate(new Date()); }
-function dateKey(d){ return calendarDate(d); }
+function calendarDate(v){if(!v)return '';if(typeof v==='string')return v.slice(0,10);const d=v.toDate?v.toDate():v;return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}function todayCalendarDate(){return calendarDate(new Date());}function dateKey(d){return calendarDate(d);}
 function seniorityYears(hireDate){
   if(!hireDate) return 0;
   let h = hireDate.toDate ? hireDate.toDate() : new Date(hireDate+'T00:00:00');
@@ -4955,30 +4882,18 @@ document.getElementById('r-month').value = 'all';
 renderYearTabs();
 </script>
 
-<script id="vessel-operations-interactions">
-(function(){
- const contexts={
-  planners:'People & Position Control',roster:'Shift Coverage & Terminal Readiness',import:'Teams Roster Integration',
-  turnaround:'FTE Capacity & Turnaround',leaves:'Availability & Leave Capacity',payroll:'Time & Attendance Control',
-  organigram:'Operations Structure',hiring:'Planning Talent Pipeline',workload:'Workload & Force Management',settings:'Operational Configuration'
- };
- function putContext(id){
-  const page=document.getElementById('page-'+id); if(!page)return;
-  const hdr=page.querySelector('.page-hdr'); if(!hdr)return;
-  let c=hdr.querySelector('.ops-context');
-  if(!c){c=document.createElement('div');c.className='ops-context';hdr.insertBefore(c,hdr.children[1]||null)}
-  c.innerHTML='<span class="ops-live"></span><span>'+((contexts[id]||'Vessel Operations Planning'))+'</span>';
- }
- const originalShow=showPage;
- showPage=function(id){originalShow(id);putContext(id)};
- Object.keys(contexts).forEach(putContext);
- // Top-right UTC/local operational clock: visual only.
- const right=document.querySelector('.topbar-right');
- if(right){const clock=document.createElement('span');clock.id='ops-clock';clock.style.cssText='font-size:9px;letter-spacing:.08em;color:rgba(220,245,247,.62);font-family:monospace;margin-right:6px';right.insertBefore(clock,right.firstChild);
-  const tick=()=>{const d=new Date();clock.textContent='OPS '+d.toLocaleDateString('en-GB',{day:'2-digit',month:'short'})+' · '+d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});};tick();setInterval(tick,30000)}
- // Card entrance animation without changing calculations.
- const ob=new MutationObserver(()=>document.querySelectorAll('.registry-card,.fte-card,.wl-card,.dash-card').forEach((el,i)=>{if(!el.dataset.seen){el.dataset.seen='1';el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'translateY(0)'}],{duration:280,delay:Math.min(i*35,280),easing:'ease-out',fill:'both'})}}));
- ob.observe(document.getElementById('mainApp'),{childList:true,subtree:true});
-})();
-</script>
-</body></html>
+<script id="bulk-employee-upload">
+let BULK_ROWS=[], BULK_FILTER='all';
+function cleanText(v){return String(v??'').replace(/\u00a0/g,' ').trim().replace(/\s+/g,' ')}
+function titleName(v){return cleanText(v).toLowerCase().replace(/(^|[\s\-'])([a-zà-ÿ])/g,(m,a,b)=>a+b.toUpperCase())}
+function excelDate(v){if(v===null||v===undefined||v==='')return '';if(typeof v==='number'){const d=XLSX.SSF.parse_date_code(v);return d?`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`:''}const x=cleanText(v);if(/^\d{4}-\d{2}-\d{2}/.test(x))return x.slice(0,10);let m=x.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/);if(m)return `${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`;return ''}
+function normalizeHeader(v){return cleanText(v).toLowerCase().replace(/[^a-z0-9]/g,'')}
+function findCol(headers,names){const hs=headers.map(normalizeHeader);for(const n of names){const i=hs.indexOf(normalizeHeader(n));if(i>=0)return i}return -1}
+function handlePeopleUpload(e){const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=ev=>{try{const wb=XLSX.read(ev.target.result,{type:'array',cellDates:false});const ws=wb.Sheets[wb.SheetNames[0]];const data=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true});preparePeopleRows(data);openModal('modal-bulk-people')}catch(err){toast('Employee file error: '+err.message,'err')}finally{e.target.value=''}};r.readAsArrayBuffer(f)}
+function preparePeopleRows(data){BULK_ROWS=[];if(!data.length)return;const h=data[0];const ci={pay:findCol(h,['ID','Payroll ID','PayrollID']),uid:findCol(h,['UID']),first:findCol(h,['First Name','FirstName']),last:findCol(h,['Last Name','LastName']),hire:findCol(h,['Date of Hiring','Hiring Date','Hire Date'])};if(ci.pay<0||ci.uid<0||ci.first<0||ci.last<0){toast('Required columns: ID, UID, First Name, Last Name','err');return}const fileUID={},filePay={};for(let i=1;i<data.length;i++){const a=data[i];if(!a.some(x=>cleanText(x)))continue;const row={row:i+1,payrollId:cleanText(a[ci.pay]),uid:cleanText(a[ci.uid]).toUpperCase(),firstName:titleName(a[ci.first]),lastName:titleName(a[ci.last]),hireDate:ci.hire>=0?excelDate(a[ci.hire]):'',choice:'',status:'new',notes:[]};if(!row.uid)row.notes.push('UID missing');if(!row.payrollId)row.notes.push('Payroll ID missing');if(!row.firstName)row.notes.push('First Name missing');if(!row.lastName)row.notes.push('Last Name missing');if(!row.hireDate)row.notes.push('Hiring Date missing');if(row.uid&&fileUID[row.uid])row.notes.push('Duplicate UID inside Excel (row '+fileUID[row.uid]+')');else if(row.uid)fileUID[row.uid]=row.row;if(row.payrollId&&filePay[row.payrollId])row.notes.push('Duplicate Payroll ID inside Excel (row '+filePay[row.payrollId]+')');else if(row.payrollId)filePay[row.payrollId]=row.row;const byUID=PLANNERS.find(p=>String(p.uid||'').toUpperCase()===row.uid);const byPay=PLANNERS.find(p=>String(p.payrollId||'')===row.payrollId);if(row.notes.some(n=>n.startsWith('Duplicate'))){row.status='skip';row.choice='skip'}else if(byUID||byPay){if(byUID&&byPay&&byUID._id!==byPay._id){row.status='conflict';row.notes.push('UID and Payroll ID belong to different employees');row.choice='skip'}else{const ex=byUID||byPay;row.existing=ex;if(byUID&&!byPay&&row.payrollId&&String(ex.payrollId||'')!==row.payrollId){row.status='conflict';row.notes.push('UID exists with another Payroll ID');row.choice='skip'}else if(byPay&&!byUID&&row.uid&&String(ex.uid||'').toUpperCase()!==row.uid){row.status='conflict';row.notes.push('Payroll ID exists with another UID');row.choice='skip'}else if(row.hireDate&&calendarDate(ex.hireDate)&&row.hireDate!==calendarDate(ex.hireDate)){row.status='conflict';row.notes.push(`Hiring Date differs: Firebase ${calendarDate(ex.hireDate)} / Excel ${row.hireDate}`);row.choice='keep'}else{row.status='skip';row.notes.push('Already exists — no duplicate created');row.choice='skip'}}}else{row.choice='import';if(row.notes.length)row.status='warning'}BULK_ROWS.push(row)}renderBulkRows()}
+function bulkCount(st){return BULK_ROWS.filter(r=>r.status===st).length}
+function setBulkFilter(f,b){BULK_FILTER=f;document.querySelectorAll('.bflt').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderBulkRows()}
+function bulkDecision(i,c){BULK_ROWS[i].choice=c;renderBulkRows()}
+function renderBulkRows(){const body=document.getElementById('bulk-people-body');if(!body)return;const list=BULK_ROWS.map((r,i)=>({r,i})).filter(x=>BULK_FILTER==='all'||x.r.status===BULK_FILTER);const tag=r=>r.status==='new'?'<span class="bulk-tag tag-new">NEW</span>':r.status==='warning'?'<span class="bulk-tag tag-warning">MISSING DATA</span>':r.status==='conflict'?'<span class="bulk-tag tag-conflict">REVIEW</span>':'<span class="bulk-tag tag-skip">SKIP</span>';body.innerHTML=list.map(({r,i})=>`<tr class="bulk-${r.status}"><td>${r.row}</td><td class="mono">${r.payrollId||'—'}</td><td class="mono">${r.uid||'—'}</td><td>${r.firstName||'—'}</td><td>${r.lastName||'—'}</td><td>${r.hireDate||'<b style="color:#B45309">Missing</b>'}</td><td>${tag(r)} <span class="subtle">${r.notes.join(' · ')}</span>${r.status==='conflict'&&r.notes.some(n=>n.startsWith('Hiring Date differs'))?`<div class="bulk-choice"><button class="${r.choice==='keep'?'on':''}" onclick="bulkDecision(${i},'keep')">Keep Firebase date</button><button class="${r.choice==='excel'?'on':''}" onclick="bulkDecision(${i},'excel')">Use Excel date</button></div>`:''}</td></tr>`).join('');const ready=BULK_ROWS.filter(r=>r.choice==='import'||r.choice==='excel').length;document.getElementById('bulk-summary').innerHTML=`<div class="bulk-kpi"><span>Excel rows</span><b>${BULK_ROWS.length}</b></div><div class="bulk-kpi"><span>New</span><b style="color:#166534">${bulkCount('new')}</b></div><div class="bulk-kpi"><span>Missing data</span><b style="color:#B45309">${bulkCount('warning')}</b></div><div class="bulk-kpi"><span>Review</span><b style="color:#C2410C">${bulkCount('conflict')}</b></div><div class="bulk-kpi"><span>Already there / skipped</span><b>${bulkCount('skip')}</b></div>`;document.getElementById('bulk-ready-note').textContent=`${ready} employee record(s) ready to write to Firebase. Position will start as Other until you register Employee History.`;document.getElementById('bulk-confirm-btn').disabled=ready===0}
+async function confirmPeopleUpload(){const rows=BULK_ROWS.filter(r=>r.choice==='import'||r.choice==='excel');if(!rows.length)return;if(!confirm(`Write ${rows.length} employee record(s) to Firebase?\n\nNo duplicate UID or Payroll ID will be created.`))return;document.getElementById('bulk-confirm-btn').disabled=true;try{for(const r of rows){if(r.choice==='excel'&&r.existing){const h=Array.isArray(r.existing.history)?[...r.existing.history]:[];const he=h.find(x=>x.type==='hired');if(he)he.date=r.hireDate;await db.collection('planners').doc(r.existing._id).set({hireDate:r.hireDate,history:h,updatedAt:new Date().toISOString()},{merge:true});continue}const data={payrollId:r.payrollId,uid:r.uid,firstName:r.firstName,lastName:r.lastName,position:'Other',status:'other',order:PLANNERS.length+r.row,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};if(r.hireDate){data.hireDate=r.hireDate;data.history=[{type:'hired',date:r.hireDate,position:'Other',jobLevel:'',notes:'Employee imported — position history to be completed manually',recordedAt:new Date().toISOString()}]}else{data.history=[];data.importWarning='Hiring Date missing — complete employee data and history'}await db.collection('planners').add(data)}await loadPlanners();renderPlanners();renderTurnaround();closeModal('modal-bulk-people');toast(`${rows.length} employee record(s) saved to Firebase ✓`)}catch(err){toast('Bulk upload failed: '+err.message,'err');document.getElementById('bulk-confirm-btn').disabled=false}}
+</script></body></html>
