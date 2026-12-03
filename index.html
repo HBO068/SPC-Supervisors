@@ -282,6 +282,7 @@ tbody tr:hover td{background:var(--bg3)}
 .fte-ev-terminated{background:#FEE2E2;color:#991B1B}
 .fte-ev-promoted{background:#DBEAFE;color:#1E40AF}
 .fte-ev-empty{background:transparent;color:var(--text3)}
+.fte-ev-has-tip{cursor:help;text-decoration:underline dotted;text-underline-offset:2px}
 .fte-add-terminal{display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--bg2);border:1px solid var(--border);border-top:none;border-radius:0 0 var(--r) var(--r)}
 .fte-terminal-tag{display:inline-flex;align-items:center;gap:4px;background:var(--navy);color:#fff;border-radius:4px;padding:2px 8px;font-size:10px;font-weight:700}
 .fte-terminal-tag button{background:none;border:none;color:#fff;cursor:pointer;padding:0;font-size:12px;line-height:1;opacity:.7}
@@ -2476,41 +2477,37 @@ function renderTurnaround(){
   function isSupPos(pos){ return (pos||'').toLowerCase().includes('supervisor'); }
   function eventsInMonth(y,m,role){
     const ev={hired:0,resigned:0,terminated:0,promoted:0};
+    const names={hired:[],resigned:[],terminated:[],promoted:[]};
     const yStr=String(y);
     const mStr=String(m+1).padStart(2,'0');
     const prefix=`${yStr}-${mStr}`;
     PLANNERS.forEach(p=>{
       const curPos=(p.position||'');
+      const fullName=((p.firstName||'')+' '+(p.lastName||'')).trim()||p.uid||'?';
       (p.history||[]).forEach(h=>{
         if(!(h.date||'').startsWith(prefix)) return;
         if(h.type==='hired'){
-          // Count hire in the pool matching the position at hire time (use toPosition or current)
           const hirePos=h.position||h.toPosition||curPos;
-          if(role==='ops'&&isOpsPos(hirePos)) ev.hired++;
-          if(role==='sup'&&isSupPos(hirePos)) ev.hired++;
+          if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullName);}
+          if(role==='sup'&&isSupPos(hirePos)){ev.hired++;names.hired.push(fullName);}
         } else if(h.type==='resigned'){
-          // Count in pool they resigned from (fromPosition or current)
           const fromPos=h.fromPosition||curPos;
-          if(role==='ops'&&isOpsPos(fromPos)) ev.resigned++;
-          if(role==='sup'&&isSupPos(fromPos)) ev.resigned++;
+          if(role==='ops'&&isOpsPos(fromPos)){ev.resigned++;names.resigned.push(fullName);}
+          if(role==='sup'&&isSupPos(fromPos)){ev.resigned++;names.resigned.push(fullName);}
         } else if(h.type==='terminated'){
           const fromPos=h.fromPosition||curPos;
-          if(role==='ops'&&isOpsPos(fromPos)) ev.terminated++;
-          if(role==='sup'&&isSupPos(fromPos)) ev.terminated++;
+          if(role==='ops'&&isOpsPos(fromPos)){ev.terminated++;names.terminated.push(fullName);}
+          if(role==='sup'&&isSupPos(fromPos)){ev.terminated++;names.terminated.push(fullName);}
         } else if(h.type==='promoted'){
           const from=h.fromPosition||'';
           const to=h.toPosition||curPos;
-          // OPS: any promotion OUT of ops planner → -1 from planner pool
-          if(role==='ops' && isOpsPos(from)) ev.promoted++;
-          // SUP: promotion FROM ops planner INTO supervisor → counts as +1 hire for sup
-          if(role==='sup' && isOpsPos(from) && isSupPos(to)) ev.hired++;
-          // SUP: promotion OUT of supervisor (to anything else) → -1 from sup pool
-          if(role==='sup' && isSupPos(from) && !isSupPos(to)) ev.promoted++;
-          // Promotions into ops from outside = ignored (external hire, not our pipeline)
-          // Promotions into sup from outside (non-ops) = ignored
+          if(role==='ops'&&isOpsPos(from)){ev.promoted++;names.promoted.push(fullName);}
+          if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(fullName);}
+          if(role==='sup'&&isSupPos(from)&&!isSupPos(to)){ev.promoted++;names.promoted.push(fullName);}
         }
       });
     });
+    ev._names=names;
     return ev;
   }
 
@@ -2627,7 +2624,9 @@ function renderTurnaround(){
       for(let m=0;m<12;m++){
         const ev=eventsInMonth(y,m,'ops');
         const count=ev[type];
-        h+=`<td class="${count?evColors[type]:'fte-ev-empty'}">${count||'—'}</td>`;
+        const ppl=(ev._names||{})[type]||[];
+        const tip=ppl.length?` title="${ppl.join('\n')}"` : '';
+        h+=`<td class="${count?evColors[type]+' fte-ev-has-tip':'fte-ev-empty'}"${tip}>${count||'—'}</td>`;
       }
       h+=`</tr>`;
     });
@@ -2692,7 +2691,9 @@ function renderTurnaround(){
       for(let m=0;m<12;m++){
         const ev=eventsInMonth(y,m,'sup');
         const count=ev[type];
-        h+=`<td class="${count?evColors[type]:'fte-ev-empty'}">${count||'—'}</td>`;
+        const ppl=(ev._names||{})[type]||[];
+        const tip=ppl.length?` title="${ppl.join('\n')}"` : '';
+        h+=`<td class="${count?evColors[type]+' fte-ev-has-tip':'fte-ev-empty'}"${tip}>${count||'—'}</td>`;
       }
       h+=`</tr>`;
     });
