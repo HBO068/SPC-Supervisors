@@ -2596,9 +2596,14 @@ function renderTurnaround(){
   }
 
   // Events per month: hired/resigned/terminated/promoted — based on history array
-  // role: 'ops' = Operations Planner, 'sup' = Planning Supervisor
+  // role: 'ops'=Operations Planner, 'sup'=Supervisor, 'mgr'=Planning Manager, 'da'=Data Analyst, 'pcl'=Planning Capabilities Lead, 'hcoe'=Head of COE
   function isOpsPos(pos){ const p=(pos||'').toLowerCase(); return p.includes('operations planner')||p.includes('ops planner'); }
   function isSupPos(pos){ return (pos||'').toLowerCase().includes('supervisor'); }
+  function isMgrPos(pos){ return (pos||'')==='Planning Manager'; }
+  function isDaPos(pos){ return (pos||'')==='Data Analyst'; }
+  function isPclPos(pos){ return (pos||'')==='Planning Capabilities Lead'; }
+  function isHcoePos(pos){ return (pos||'')==='Head of COE'; }
+  function roleCheck(pos,role){ return role==='ops'?isOpsPos(pos):role==='sup'?isSupPos(pos):role==='mgr'?isMgrPos(pos):role==='da'?isDaPos(pos):role==='pcl'?isPclPos(pos):role==='hcoe'?isHcoePos(pos):false; }
   function eventsInMonth(y,m,role){
     const ev={hired:0,resigned:0,terminated:0,promoted:0};
     const names={hired:[],resigned:[],terminated:[],promoted:[]};
@@ -2631,40 +2636,28 @@ function renderTurnaround(){
         if(!eventKey || eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
           // Edit is ground truth: p.position is always the definitive current position.
-          // The hired history event's position field may be stale (uploaded as 'Other' then corrected via Edit).
-          // Always use curPos (p.position) as the authoritative position for hired-event matching.
           const hirePos=curPos||h.position||h.toPosition||'';
-          if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
-          if(role==='sup'&&isSupPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
+          if(roleCheck(hirePos,role)){ev.hired++;names.hired.push(fullNameHire);}
         } else if(h.type==='resigned'){
           const fromPos=h.fromPosition||curPos;
-          if(role==='ops'&&isOpsPos(fromPos)){ev.resigned++;names.resigned.push(fullName);}
-          if(role==='sup'&&isSupPos(fromPos)){ev.resigned++;names.resigned.push(fullName);}
+          if(roleCheck(fromPos,role)){ev.resigned++;names.resigned.push(fullName);}
         } else if(h.type==='terminated'){
           const fromPos=h.fromPosition||curPos;
-          if(role==='ops'&&isOpsPos(fromPos)){ev.terminated++;names.terminated.push(fullName);}
-          if(role==='sup'&&isSupPos(fromPos)){ev.terminated++;names.terminated.push(fullName);}
+          if(roleCheck(fromPos,role)){ev.terminated++;names.terminated.push(fullName);}
         } else if(h.type==='promoted'){
           const from=h.fromPosition||'';
           const to=h.toPosition||curPos;
-          const fromIsOther=(from.toLowerCase()==='other'||from.toLowerCase().startsWith('other '));
-          const toIsOther=(to.toLowerCase()==='other'||to.toLowerCase().startsWith('other '));
-          // Skip anything going TO "Other" (transfer out handled separately)
+          const fromIsOther=!isKnownSPCPos(from)||(from.toLowerCase()==='other'||from.toLowerCase().startsWith('other '));
+          const toIsOther=!isKnownSPCPos(to);
+          // Skip anything going TO outside SPC (transfer out handled separately)
           if(toIsOther) return;
-          // OPS pool:
-          //   From "Other" → Ops = first entry into SPC as ops planner → counts as HIRED (SPC hire date = h.date)
-          if(role==='ops'&&isOpsPos(to)&&fromIsOther){ev.hired++;names.hired.push(`${fullName} (joined SPC ${h.date})`);}
-          //   From a real SPC position → Ops = internal move into ops → counts as hired into ops pool
-          else if(role==='ops'&&isOpsPos(to)&&!isOpsPos(from)){ev.hired++;names.hired.push(`${fullName} (from ${from})`);}
-          //   Promoted OUT of ops to real position → leaving ops pool
-          if(role==='ops'&&isOpsPos(from)&&!fromIsOther){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
-          // SUP pool:
-          //   From "Other" → Sup = first entry into SPC as supervisor → counts as HIRED
-          if(role==='sup'&&isSupPos(to)&&fromIsOther){ev.hired++;names.hired.push(`${fullName} (joined SPC ${h.date})`);}
-          //   From ops → Sup = promoted into sup pool
-          else if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(`${fullName} (promoted from Ops)`);}
-          //   Out of supervisor → leaving sup pool
-          if(role==='sup'&&isSupPos(from)&&!isSupPos(to)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
+          // Joining this role's pool:
+          //   From "Other"/outside → this role = first SPC entry as this role → HIRED
+          if(roleCheck(to,role)&&fromIsOther){ev.hired++;names.hired.push(`${fullName} (joined SPC ${h.date})`);}
+          //   From a different SPC role → this role = promoted IN → HIRED into pool
+          else if(roleCheck(to,role)&&!roleCheck(from,role)){ev.hired++;names.hired.push(`${fullName} (from ${from})`);}
+          // Leaving this role's pool — promoted OUT to a different SPC role
+          if(roleCheck(from,role)&&!roleCheck(to,role)&&isKnownSPCPos(to)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
         }
       });
     });
@@ -2690,16 +2683,16 @@ function renderTurnaround(){
   }
 
   // Compute actuals — using position AT that month, not current position
-  const opsActual=[], supActual=[];
+  const opsActual=[], supActual=[], mgrActual=[], daActual=[], pclActual=[], hcoeActual=[];
   for(let m=0;m<12;m++){
-    opsActual.push(PLANNERS.filter(p=>{
-      if(!isActiveInMonth(p,y,m)) return false;
-      return isOpsPos(positionAtMonth(p,y,m));
-    }).length);
-    supActual.push(PLANNERS.filter(p=>{
-      if(!isActiveInMonth(p,y,m)) return false;
-      return isSupPos(positionAtMonth(p,y,m));
-    }).length);
+    const active=PLANNERS.filter(p=>isActiveInMonth(p,y,m));
+    const posAt=p=>positionAtMonth(p,y,m);
+    opsActual.push(active.filter(p=>isOpsPos(posAt(p))).length);
+    supActual.push(active.filter(p=>isSupPos(posAt(p))).length);
+    mgrActual.push(active.filter(p=>isMgrPos(posAt(p))).length);
+    daActual.push(active.filter(p=>isDaPos(posAt(p))).length);
+    pclActual.push(active.filter(p=>isPclPos(posAt(p))).length);
+    hcoeActual.push(active.filter(p=>isHcoePos(posAt(p))).length);
   }
 
   const terminals=FTE_DATA.terminals||[];
@@ -2802,55 +2795,44 @@ function renderTurnaround(){
     return h;
   }
 
-  // ── Supervisors table ──
-  function buildSupTable(){
-    const supNeeds=(yearNeeds['_SUP_']||{});
+
+  // Generic simple-role table (Supervisors, Managers, Data Analysts, Planning Leads, Heads of COE)
+  function buildRoleTable(title, key, actual, role){
+    const needs=(yearNeeds[key]||{});
     let h=`<div class="fte-section">
       <div class="fte-section-title">
-        Supervisors
-        <span style="font-weight:400;font-size:10px;opacity:.8;margin-left:auto">Need = enter per month · Actual = live headcount · Gap = Need − Actual · <b>saved to Firebase under _SUP_</b></span>
+        ${title}
+        <span style="font-weight:400;font-size:10px;opacity:.8;margin-left:auto">Need = enter per month · Actual = live headcount · Gap = Need − Actual · <b>saved to Firebase under ${key}</b></span>
       </div>
       <div class="fte-tbl-wrap"><table class="fte-tbl">
-        <thead><tr>
-          <th class="row-hdr"></th>
-          ${MONTHS.map(m=>`<th>${m}</th>`).join('')}
-        </tr></thead><tbody>`;
-
-    // Single Need row
+        <thead><tr><th class="row-hdr"></th>${MONTHS.map(m=>`<th>${m}</th>`).join('')}</tr></thead><tbody>`;
+    // Need row
     h+=`<tr class="fte-row-need"><td class="row-hdr" style="font-size:9px;color:var(--text3);font-weight:600">Need</td>`;
     for(let m=0;m<12;m++){
-      const val=supNeeds[String(m)]!==undefined?supNeeds[String(m)]:'';
-      h+=`<td class="need-cell"><input type="number" min="0" step="0.5" value="${val}" onchange="saveSupervisorNeed(${m},${y},this.value)" onblur="saveSupervisorNeed(${m},${y},this.value)" placeholder="—"></td>`;
+      const val=needs[String(m)]!==undefined?needs[String(m)]:'';
+      h+=`<td class="need-cell"><input type="number" min="0" step="0.5" value="${val}" onchange="saveRoleNeed('${key}',${m},${y},this.value)" onblur="saveRoleNeed('${key}',${m},${y},this.value)" placeholder="—"></td>`;
     }
     h+=`</tr>`;
-
-    // Actual
-    h+=`<tr class="fte-row-actual" id="fte-sup-actual-row"><td class="row-hdr" style="font-size:9px;color:var(--accent);font-weight:600">Actual</td>`;
+    // Actual row
+    h+=`<tr class="fte-row-actual"><td class="row-hdr" style="font-size:9px;color:var(--accent);font-weight:600">Actual</td>`;
+    for(let m=0;m<12;m++) h+=`<td class="fte-actual">${actual[m]}</td>`;
+    h+=`</tr>`;
+    // Gap row
+    h+=`<tr class="fte-row-gap"><td class="row-hdr" style="font-size:9px;color:var(--text3)">Gap</td>`;
     for(let m=0;m<12;m++){
-      h+=`<td class="fte-actual">${supActual[m]}</td>`;
+      const need=needs[String(m)]!==undefined?parseFloat(needs[String(m)])||0:null;
+      if(need===null){h+=`<td style="text-align:center;color:var(--text3)">—</td>`;}
+      else{const gap=actual[m]-need;h+=`<td class="${gapClass(gap)}">${gapSign(gap)}</td>`;}
     }
     h+=`</tr>`;
-
-    // Gap
-    h+=`<tr class="fte-row-gap" id="fte-sup-gap-row"><td class="row-hdr" style="font-size:9px;color:var(--text3)">Gap</td>`;
-    for(let m=0;m<12;m++){
-      const need=supNeeds[String(m)]!==undefined?parseFloat(supNeeds[String(m)])||0:null;
-      if(need===null){ h+=`<td style="text-align:center;color:var(--text3)">—</td>`; }
-      else{
-        const gap=supActual[m]-need;
-        h+=`<td class="${gapClass(gap)}">${gapSign(gap)}</td>`;
-      }
-    }
-    h+=`</tr>`;
-
-    // Separator + events
+    // Events
     h+=`<tr style="height:6px"><td colspan="13" style="border:none;background:var(--bg)"></td></tr>`;
     const evColors={hired:'fte-ev-hired',resigned:'fte-ev-resigned',terminated:'fte-ev-terminated',promoted:'fte-ev-promoted'};
-    const evLabels={hired:'🟢 Hired',resigned:'🟡 Resigned',terminated:'🔴 Terminated',promoted:'🔵 Promoted'};
+    const evLabels={hired:'🟢 Hired',resigned:'🟡 Resigned',terminated:'🔴 Terminated',promoted:'🔵 Promoted Out'};
     ['hired','resigned','terminated','promoted'].forEach(type=>{
       h+=`<tr class="fte-event-row"><td class="row-hdr ${evColors[type]}" style="font-size:10px">${evLabels[type]}</td>`;
       for(let m=0;m<12;m++){
-        const ev=eventsInMonth(y,m,'sup');
+        const ev=eventsInMonth(y,m,role);
         const count=ev[type];
         const ppl=(ev._names||{})[type]||[];
         const tip=ppl.length?` title="${ppl.join('\n')}"` : '';
@@ -2858,12 +2840,16 @@ function renderTurnaround(){
       }
       h+=`</tr>`;
     });
-
     h+=`</tbody></table></div></div>`;
     return h;
   }
 
-  body.innerHTML = buildOpsTable() + buildSupTable();
+  body.innerHTML = buildOpsTable()
+    + buildRoleTable('Supervisors','_SUP_',supActual,'sup')
+    + buildRoleTable('Planning Managers','_MGR_',mgrActual,'mgr')
+    + buildRoleTable('Data Analysts','_DA_',daActual,'da')
+    + buildRoleTable('Planning Leads (Capabilities)','_PCL_',pclActual,'pcl')
+    + buildRoleTable('Heads of COE','_HCOE_',hcoeActual,'hcoe');
 }
 
 // Debounce timer for need inputs
@@ -2877,6 +2863,13 @@ function saveSupervisorNeed(month,year,value){
   if(isNaN(v)||value==='')delete FTE_DATA.needs[y]['_SUP_'][m];else FTE_DATA.needs[y]['_SUP_'][m]=v;
   _refreshTotalsOnly(year);
   queueNeedCell('_SUP_',month,year,value).catch(()=>{});
+}
+function saveRoleNeed(key,month,year,value){
+  const y=String(year),m=String(month),v=parseFloat(value);
+  if(!FTE_DATA.needs)FTE_DATA.needs={};if(!FTE_DATA.needs[y])FTE_DATA.needs[y]={};if(!FTE_DATA.needs[y][key])FTE_DATA.needs[y][key]={};
+  if(isNaN(v)||value==='')delete FTE_DATA.needs[y][key][m];else FTE_DATA.needs[y][key][m]=v;
+  _refreshTotalsOnly(year);
+  queueNeedCell(key,month,year,value).catch(()=>{});
 }
 function saveNeed(terminal, month, year, value){
   // Update local data immediately so totals/gaps reflect new value right away
@@ -5187,7 +5180,21 @@ function finalOutsideSPC(p){
 function finalHistoryIncomplete(p){if(!p.hireDate)return true;const h=Array.isArray(p.history)?p.history:[];if(!h.some(e=>e.type==='hired'))return true;const hiredOther=h.some(e=>e.type==='hired'&&String(e.position||e.toPosition||'').toLowerCase().startsWith('other'));if(hiredOther&&!h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&!String(e.toPosition).toLowerCase().startsWith('other')))return true;return false}
 let FINAL_EMP_FILTER='all';
 function finalSetFilter(k){FINAL_EMP_FILTER=k;EMP_QUICK=k;renderPlanners()}
-function finalMatches(p){if(FINAL_EMP_FILTER==='all')return true;if(FINAL_EMP_FILTER==='active')return finalActiveToday(p);if(FINAL_EMP_FILTER==='missing')return finalMissing(p).length>0;if(FINAL_EMP_FILTER==='history')return finalHistoryIncomplete(p);if(FINAL_EMP_FILTER==='other')return finalOutsideSPC(p);return true}
+function finalMatches(p){
+  const activeP=()=>finalActiveToday(p)&&!finalOutsideSPC(p);
+  if(FINAL_EMP_FILTER==='all') return true;
+  if(FINAL_EMP_FILTER==='active') return activeP();
+  if(FINAL_EMP_FILTER==='missing') return finalMissing(p).length>0;
+  if(FINAL_EMP_FILTER==='history') return finalHistoryIncomplete(p);
+  if(FINAL_EMP_FILTER==='other') return finalOutsideSPC(p);
+  if(FINAL_EMP_FILTER==='ops') return activeP()&&(p.position||'').toLowerCase().includes('operations planner');
+  if(FINAL_EMP_FILTER==='sup') return activeP()&&(p.position||'').toLowerCase().includes('supervisor');
+  if(FINAL_EMP_FILTER==='da') return activeP()&&p.position==='Data Analyst';
+  if(FINAL_EMP_FILTER==='pcl') return activeP()&&p.position==='Planning Capabilities Lead';
+  if(FINAL_EMP_FILTER==='hcoe') return activeP()&&p.position==='Head of COE';
+  if(FINAL_EMP_FILTER==='mgr') return activeP()&&p.position==='Planning Manager';
+  return true;
+}
 function finalEditById(id){const p=PLANNERS.find(x=>x._id===id);if(!p)return;if(p.uid){editPlanner(p.uid);return}editingUID='__DOC__'+id;document.getElementById('modal-planner-title').textContent=`Edit — ${p.firstName||''} ${p.lastName||''}`;document.getElementById('btn-save-planner').textContent='Save Changes';const v=(i,x)=>{const e=document.getElementById(i);if(e)e.value=x??''};v('f-payid',p.payrollId);v('f-uid','');v('f-first',p.firstName);v('f-last',p.lastName);v('f-pos',p.position||'Other');v('f-contract',p.contractType||'CDI');v('f-email',p.email);v('f-phone',p.phone);v('f-cin',p.cin);v('f-teams',p.teamsName);v('f-address',p.address);v('f-joblevel',p.jobLevel);v('f-schedtype',p.schedType||'shift');v('f-hire',finalDs(p.hireDate));v('f-bal2019',p.bal2019??'');v('f-bal2020',p.bal2020??'');const rs=document.getElementById('f-reportsto');rs.innerHTML='<option value="">— None —</option>';PLANNERS.filter(x=>x._id!==id&&(x.status||'active')==='active'&&x.uid).forEach(x=>{const o=document.createElement('option');o.value=x.uid;o.textContent=`${x.firstName||''} ${x.lastName||''} (${x.uid})`;if(x.uid===p.reportsTo)o.selected=true;rs.appendChild(o)});openModal('modal-planner')}
 const _finalSave=savePlanner;
 savePlanner=async function(){if(editingUID&&editingUID.startsWith('__DOC__')){const id=editingUID.slice(7),p=PLANNERS.find(x=>x._id===id);if(!p)return;const uid=document.getElementById('f-uid').value.trim().toUpperCase(),pay=document.getElementById('f-payid').value.trim(),hd=document.getElementById('f-hire').value;if(!uid){toast('UID is missing — enter the UID first','err');return}if(PLANNERS.find(x=>x._id!==id&&String(x.uid||'').toUpperCase()===uid)){toast('UID '+uid+' already exists','err');return}if(pay&&PLANNERS.find(x=>x._id!==id&&String(x.payrollId||'')===pay)){toast('Payroll ID '+pay+' already exists','err');return}const tc=z=>z.replace(/\S+/g,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()),history=Array.isArray(p.history)?[...p.history]:[];let he=history.find(e=>e.type==='hired');if(hd){if(he)he.date=hd;else history.unshift({type:'hired',date:hd,position:p.position||'Other',notes:'History created during migration',recordedAt:new Date().toISOString()})}const newPos=document.getElementById('f-pos').value||'Other';
@@ -5206,8 +5213,34 @@ renderPlanners=function(){
   // Status display rule — single source of truth from Firebase, with one computed override:
   // If the last promotion's toPosition is not a known SPC role → "Transferred Out" regardless of p.status.
   // All other status values come directly from Firebase (terminated, resigned, active, other).
-  const counts={all:PLANNERS.length,active:PLANNERS.filter(finalActiveToday).length,missing:PLANNERS.filter(p=>finalMissing(p).length).length,history:PLANNERS.filter(finalHistoryIncomplete).length,other:PLANNERS.filter(finalOutsideSPC).length};
-  const strip=document.getElementById('emp-summary-strip');if(strip)strip.innerHTML=[['all','Total Registered'],['active','Active Today'],['missing','Missing Data'],['history','History Incomplete'],['other','Actual Transfer Out']].map(([k,l])=>`<div class="emp-sum ${k==='missing'?'warn':k==='history'?'bad':''} ${FINAL_EMP_FILTER===k?'on':''}" onclick="finalSetFilter('${k}')"><span>${l}</span><b>${counts[k]}</b></div>`).join('');
+  const activeP=p=>finalActiveToday(p)&&!finalOutsideSPC(p);
+  const counts={
+    all:PLANNERS.length,
+    active:PLANNERS.filter(activeP).length,
+    missing:PLANNERS.filter(p=>finalMissing(p).length).length,
+    history:PLANNERS.filter(finalHistoryIncomplete).length,
+    other:PLANNERS.filter(finalOutsideSPC).length,
+    ops:PLANNERS.filter(p=>activeP(p)&&isKnownSPCPos(p.position)&&(p.position||'').toLowerCase().includes('operations planner')).length,
+    sup:PLANNERS.filter(p=>activeP(p)&&(p.position||'').toLowerCase().includes('supervisor')).length,
+    da:PLANNERS.filter(p=>activeP(p)&&(p.position||'')==='Data Analyst').length,
+    pcl:PLANNERS.filter(p=>activeP(p)&&(p.position||'')==='Planning Capabilities Lead').length,
+    hcoe:PLANNERS.filter(p=>activeP(p)&&(p.position||'')==='Head of COE').length,
+    mgr:PLANNERS.filter(p=>activeP(p)&&(p.position||'')==='Planning Manager').length,
+  };
+  const strip=document.getElementById('emp-summary-strip');
+  if(strip)strip.innerHTML=[
+    ['all','Total Registered',counts.all,''],
+    ['active','Active Today',counts.active,''],
+    ['ops','Active Ops Planners',counts.ops,''],
+    ['sup','Active Supervisors',counts.sup,''],
+    ['da','Active Data Analysts',counts.da,''],
+    ['pcl','Active Planning Leads',counts.pcl,''],
+    ['hcoe','Active Heads of COE',counts.hcoe,''],
+    ['mgr','Active Managers',counts.mgr,''],
+    ['missing','Missing Data',counts.missing,'warn'],
+    ['history','History Incomplete',counts.history,'bad'],
+    ['other','Actual Transfer Out',counts.other,''],
+  ].map(([k,l,n,c])=>`<div class="emp-sum ${c} ${FINAL_EMP_FILTER===k?'on':''}" onclick="finalSetFilter('${k}')"><span>${l}</span><b>${n}</b></div>`).join('');
   const _psort=(document.getElementById('p-sort')||{}).value||'name';
   const _PORD=['Head of SPC','Head of COE','Planning Manager','SPC Managers','Planning Capabilities Lead','Planning Supervisor','Operations Planner','Data Analyst','Other'];
   const list=PLANNERS.filter(p=>{const txt=((p.firstName||'')+' '+(p.lastName||'')+' '+(p.uid||'')+' '+(p.payrollId||'')).toLowerCase(),pst=p.status||'active';return(!q||txt.includes(q))&&(!pos||p.position===pos)&&(st==='all'||pst===st)&&(!hy||finalDs(p.hireDate).startsWith(hy))&&finalMatches(p)}).sort((a,b)=>{
