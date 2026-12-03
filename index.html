@@ -5146,15 +5146,19 @@ function finalImportedPlaceholder(p){
   return imported&&!actualOut;
 }
 function finalActiveToday(p){const st=String(p.status||'active').toLowerCase(),today=todayCalendarDate(),hd=finalDs(p.hireDate),ex=finalDs(p.exitDate);if(hd&&hd>today)return false;if(ex&&ex<today)return false;if(finalImportedPlaceholder(p))return true;return !['resigned','terminated','inactive','other'].includes(st)}
+const _KNOWN_SPC_POSITIONS=new Set(['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst']);
+function isKnownSPCPos(pos){return _KNOWN_SPC_POSITIONS.has(String(pos||'').trim());}
 function finalOutsideSPC(p){
-  // If current position is a real SPC role (not Other), they are NOT outside SPC — Edit is ground truth.
-  const curPos=String(p.position||'').toLowerCase();
-  if(curPos&&curPos!=='other'&&!curPos.startsWith('other ')) return false;
+  // If current position is a known real SPC role, they are NOT outside SPC — Edit is ground truth.
+  if(isKnownSPCPos(p.position)) return false;
   // If status is explicitly terminated or resigned, not a transfer out.
   if(p.status==='terminated'||p.status==='resigned') return false;
   const h=Array.isArray(p.history)?p.history:[];
   const actualOut=h.filter(e=>e.type==='promoted'&&e.date<=todayCalendarDate()).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0];
-  return !!(actualOut&&actualOut.toPosition&&String(actualOut.toPosition).toLowerCase().startsWith('other'));
+  if(!actualOut||!actualOut.toPosition) return false;
+  // Outside SPC if last promotion was to 'Other...' OR to any unrecognized position
+  const toPos=String(actualOut.toPosition).toLowerCase();
+  return toPos.startsWith('other')||!isKnownSPCPos(actualOut.toPosition);
 }
 function finalHistoryIncomplete(p){if(!p.hireDate)return true;const h=Array.isArray(p.history)?p.history:[];if(!h.some(e=>e.type==='hired'))return true;const hiredOther=h.some(e=>e.type==='hired'&&String(e.position||e.toPosition||'').toLowerCase().startsWith('other'));if(hiredOther&&!h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&!String(e.toPosition).toLowerCase().startsWith('other')))return true;return false}
 let FINAL_EMP_FILTER='all';
