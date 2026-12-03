@@ -5182,7 +5182,29 @@ renderPlanners=function(){
   tbody.innerHTML=list.length?list.map(p=>{const pst=p.status||'active',miss=finalMissing(p),hi=finalHistoryIncomplete(p),id=p._id;return `<tr data-id="${id}"><td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td><td><span class="uid-badge ${p.uid?'':'uid-missing'}">${p.uid||'MISSING'}</span></td><td style="font-weight:600">${p.firstName||''} ${p.lastName||''}<div class="miss-badges">${miss.map(x=>`<span class="miss-badge">Missing ${x}</span>`).join('')}${hi?'<span class="miss-badge hist-badge">History incomplete</span>':''}</div></td><td>${posBadge(p.position)}</td><td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td><td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td><td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate,p.exitDate)}</td><td>${statusPill(pst)}</td><td><div class="migration-actions"><button class="btn sm" onclick="finalEditById('${id}')">Edit</button>${p.uid&&pst==='active'?`<button class="btn sm promote" onclick="openPromote('${p.uid}')">⬆ History / Position</button>`:''}${p.uid&&pst==='active'?`<button class="btn sm danger" onclick="openExit('${p.uid}')">Exit</button>`:''}<button class="btn sm navy" onclick="finalHistoryById('${id}')">📋</button></div></td></tr>`}).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No employees found for this filter</td></tr>`;
 }
 // One-time safe database repair — runs only on records that carry the platform's own import marker and have no real transfer-out event.
-async function repairImportedMigrationStatuses(){const list=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));if(!list.length)return;for(let i=0;i<list.length;i+=400){const batch=db.batch();list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{status:'active',exitDate:firebase.firestore.FieldValue.delete(),exitYear:firebase.firestore.FieldValue.delete(),exitReason:firebase.firestore.FieldValue.delete(),exitNotes:firebase.firestore.FieldValue.delete(),updatedAt:new Date().toISOString()}));await batch.commit()}await loadPlanners();renderPlanners()}
+async function repairImportedMigrationStatuses(){
+  const realSPCPos=p=>{ const pos=String(p.position||'').toLowerCase(); return pos&&pos!=='other'&&!pos.startsWith('other '); };
+  // Repair 1: imported placeholders with wrong status (original repair)
+  const list1=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));
+  // Repair 2: employees with a real SPC position but stale 'other'/exit status in Firebase
+  // This happens when Edit was done but old bad status remained in Firestore
+  const list2=PLANNERS.filter(p=>realSPCPos(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(p.status==='other'||p.exitDate));
+  const list=[...new Set([...list1,...list2])];
+  if(!list.length)return;
+  for(let i=0;i<list.length;i+=400){
+    const batch=db.batch();
+    list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{
+      status:'active',
+      exitDate:firebase.firestore.FieldValue.delete(),
+      exitYear:firebase.firestore.FieldValue.delete(),
+      exitReason:firebase.firestore.FieldValue.delete(),
+      exitNotes:firebase.firestore.FieldValue.delete(),
+      updatedAt:new Date().toISOString()
+    }));
+    await batch.commit();
+  }
+  await loadPlanners();renderPlanners();
+}
 const _finalLoadAll=loadAll;loadAll=async function(){await _finalLoadAll();await repairImportedMigrationStatuses();renderPlanners()}
 </script><script id="firebase-guard-v2">window.addEventListener('beforeunload',function(e){if(_firebasePending>0){e.preventDefault();e.returnValue='Wait for Firebase save confirmation before leaving.';return e.returnValue;}});</script></body></html>
 
