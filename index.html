@@ -1843,29 +1843,33 @@ async function savePromotion(){
 // ══════════════════════════════════════
 // HISTORY MODAL
 // ══════════════════════════════════════
+let _histEditUid=null; // uid of employee whose history is open
+
 function openHistory(uid){
+  _histEditUid=uid;
   const p=PLANNERS.find(x=>x.uid===uid);
   if(!p) return;
   document.getElementById('hist-title').textContent=`📋 ${p.firstName||''} ${p.lastName||''} — Career History`;
-  // Build events list — combine stored history with current data
+  _renderHistContent(p);
+  openModal('modal-history');
+}
+
+function _renderHistContent(p){
   let events=Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
-  // If no hire event exists, prepend one
   if(!events.find(e=>e.type==='hired') && p.hireDate){
     let hd=p.hireDate;
     if(hd && hd.toDate) hd=calendarDate(hd);
     events.unshift({type:'hired', date:hd, position:p.position, jobLevel:p.jobLevel||''});
   }
-  // Sort by date
   events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
   if(!events.length){
     document.getElementById('hist-content').innerHTML='<p style="color:var(--text3);text-align:center;padding:20px">No history recorded yet.</p>';
-    openModal('modal-history');
     return;
   }
   const icons={hired:'🟢',promoted:'🔵',resigned:'🔴',terminated:'🔴'};
   const dotCls={hired:'hd-hire',promoted:'hd-promote',resigned:'hd-exit',terminated:'hd-exit'};
   const labels={hired:'Hired',promoted:'Promoted',resigned:'Resigned',terminated:'Terminated'};
-  let html=events.map(ev=>{
+  let html=events.map((ev,idx)=>{
     const icon=icons[ev.type]||'⚪';
     const dc=dotCls[ev.type]||'hd-hire';
     const lbl=labels[ev.type]||ev.type;
@@ -1874,7 +1878,7 @@ function openHistory(uid){
     else if(ev.type==='promoted') detail=`<span>${ev.fromPosition||'—'} → <b>${ev.toPosition||'—'}</b>${ev.toLevel?' · Level: '+ev.toLevel:''}</span>`;
     else if(ev.type==='resigned'||ev.type==='terminated') detail=`<span>Reason: <b>${ev.reason||'—'}</b></span>`;
     const noteHtml=ev.notes?`<div class="hist-note">${ev.notes}</div>`:'';
-    return `<div class="hist-event">
+    return `<div class="hist-event" style="position:relative">
       <div class="hist-dot ${dc}">${icon}</div>
       <div class="hist-body">
         <div class="hist-type">${lbl}</div>
@@ -1882,10 +1886,96 @@ function openHistory(uid){
         <div class="hist-detail">${detail}</div>
         ${noteHtml}
       </div>
+      <button onclick="openHistEventEdit(${idx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
     </div>`;
   }).join('');
   document.getElementById('hist-content').innerHTML=html;
-  openModal('modal-history');
+}
+
+function openHistEventEdit(idx){
+  const p=PLANNERS.find(x=>x.uid===_histEditUid);
+  if(!p) return;
+  let events=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
+  if(!events.find(e=>e.type==='hired')&&p.hireDate){
+    let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
+    events.unshift({type:'hired',date:hd,position:p.position,jobLevel:p.jobLevel||''});
+  }
+  events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const ev=events[idx];
+  if(!ev) return;
+
+  // Build edit form based on event type
+  let extraFields='';
+  if(ev.type==='hired'){
+    extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Position</label><br>
+      <input id="hev-pos" value="${ev.position||''}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px"></div>
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Also update Hire Date field on profile?</label><br>
+      <input type="checkbox" id="hev-updatehire" checked> <span style="font-size:12px">Yes — sync p.hireDate to this date</span></div>`;
+  } else if(ev.type==='promoted'){
+    extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">From Position</label><br>
+      <input id="hev-from" value="${ev.fromPosition||''}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px"></div>
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">To Position</label><br>
+      <input id="hev-to" value="${ev.toPosition||''}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px"></div>`;
+  }
+
+  const html=`<div style="padding:4px">
+    <div style="font-weight:600;margin-bottom:12px;color:var(--text1)">${({hired:'🟢 Hired',promoted:'🔵 Promoted',resigned:'🔴 Resigned',terminated:'🔴 Terminated'})[ev.type]||ev.type}</div>
+    <div><label style="font-size:12px;color:var(--text2)">Date</label><br>
+      <input type="date" id="hev-date" value="${ev.date||''}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px"></div>
+    ${extraFields}
+    <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
+      <button onclick="_renderHistContent(PLANNERS.find(x=>x.uid===_histEditUid))" style="padding:6px 14px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text1);cursor:pointer">Cancel</button>
+      <button onclick="saveHistEventEdit(${idx})" style="padding:6px 14px;border:none;border-radius:4px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600">Save</button>
+    </div>
+  </div>`;
+  document.getElementById('hist-content').innerHTML=html;
+}
+
+async function saveHistEventEdit(idx){
+  const p=PLANNERS.find(x=>x.uid===_histEditUid);
+  if(!p) return;
+  let events=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
+  // Track if we injected a virtual hired event
+  let injectedHired=false;
+  if(!events.find(e=>e.type==='hired')&&p.hireDate){
+    let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
+    events.unshift({type:'hired',date:hd,position:p.position,jobLevel:p.jobLevel||''});
+    injectedHired=true;
+  }
+  events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  const ev=events[idx];
+  if(!ev){toast('Event not found','err');return;}
+
+  const newDate=(document.getElementById('hev-date')||{}).value||ev.date;
+  if(!newDate){toast('Date is required','err');return;}
+
+  // Apply edits to the event
+  ev.date=newDate;
+  if(ev.type==='hired'){
+    const newPos=(document.getElementById('hev-pos')||{}).value||ev.position;
+    ev.position=newPos;
+  } else if(ev.type==='promoted'){
+    ev.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
+    ev.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+  }
+
+  // Build the update payload
+  const upd={history:events};
+  // If hired event: also update p.hireDate if checkbox checked
+  if(ev.type==='hired'){
+    const syncHire=(document.getElementById('hev-updatehire')||{}).checked;
+    if(syncHire) upd.hireDate=newDate;
+  }
+
+  try{
+    await db.collection('planners').doc(p._id).update(upd);
+    // Update local cache
+    Object.assign(p, upd);
+    toast('History event updated ✓','ok');
+    _renderHistContent(p);
+    if(typeof renderPlanners==='function') renderPlanners();
+    if(typeof renderTurnaround==='function') renderTurnaround();
+  } catch(e){ toast('Save failed: '+e.message,'err'); }
 }
 
 // ══════════════════════════════════════
@@ -2490,13 +2580,13 @@ function renderTurnaround(){
       const hireLabel=p.hireDate?` (hired ${p.hireDate})`:'';
       const fullNameHire=fullName+hireLabel;
       (p.history||[]).forEach(h=>{
-        // For hired events: match on p.hireDate (authoritative) OR h.date (the event date) — whichever is in this month.
-        // p.hireDate may be missing; h.date is what was entered in the history modal.
+        // For hired events: use p.hireDate as ground truth (Edit overrides everything).
+        // Only fall back to h.date if p.hireDate is completely absent (data not yet entered).
         const hEventKey=(h.date||'').substring(0,7);
         const eventKey = h.type==='hired'
-          ? (hireDateKey && hireDateKey===`${yStr}-${mStr}` ? hireDateKey : hEventKey)
+          ? (hireDateKey || hEventKey)  // p.hireDate first; h.date only if hireDate missing
           : hEventKey;
-        if(eventKey !== `${yStr}-${mStr}`) return;
+        if(!eventKey || eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
           // Edit is ground truth: p.position is always the definitive current position.
           // The hired history event's position field may be stale (uploaded as 'Other' then corrected via Edit).
