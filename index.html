@@ -1746,7 +1746,10 @@ async function saveExit(){
     recordedAt: new Date().toISOString()
   };
   const history = Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
-  history.push(exitEvent);
+  // Dedup: remove any existing resigned/terminated events before adding the new one
+  // (prevents duplicate entries if the user clicked Exit multiple times)
+  const cleanHistory = history.filter(h => h.type !== 'resigned' && h.type !== 'terminated');
+  cleanHistory.push(exitEvent);
   try{
     await db.collection('planners').doc(p._id).update({
       status: status,
@@ -1755,7 +1758,7 @@ async function saveExit(){
       exitReason: reason,
       exitNotes: notes,
       exitYear: date ? parseInt(date.split('-')[0]) : new Date().getFullYear(),
-      history: history,
+      history: cleanHistory,
     });
     const label = exitTypeRaw==='resigned' ? 'Resignation'
       : exitTypeRaw==='terminated-behaviour' ? 'Termination (Behavioural)'
@@ -2574,12 +2577,20 @@ function renderTurnaround(){
     PLANNERS.forEach(p=>{
       const curPos=(p.position||'');
       const fullName=((p.firstName||'')+' '+(p.lastName||'')).trim()||p.uid||'?';
-      // For hire events: always use p.hireDate as the authoritative date.
-      // h.date on a 'hired' history entry may reflect when it was entered, not the real hire date.
-      const hireDateKey=(p.hireDate||'').substring(0,7); // YYYY-MM
+      const hireDateKey=(p.hireDate||'').substring(0,7);
       const hireLabel=p.hireDate?` (hired ${p.hireDate})`:'';
       const fullNameHire=fullName+hireLabel;
-      (p.history||[]).forEach(h=>{
+      // Dedup history: for exit events (resigned/terminated) keep only the LAST one per type
+      // to avoid counting multiple times if saveExit was called more than once on same person
+      const rawHistory=p.history||[];
+      const lastResigned=rawHistory.filter(h=>h.type==='resigned').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+      const lastTerminated=rawHistory.filter(h=>h.type==='terminated').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+      const dedupedHistory=rawHistory.filter(h=>{
+        if(h.type==='resigned') return h===lastResigned;
+        if(h.type==='terminated') return h===lastTerminated;
+        return true;
+      });
+      dedupedHistory.forEach(h=>{
         // For hired events: use p.hireDate as ground truth (Edit overrides everything).
         // Only fall back to h.date if p.hireDate is completely absent (data not yet entered).
         const hEventKey=(h.date||'').substring(0,7);
@@ -5117,7 +5128,15 @@ async function confirmPeopleUpload(){const a=BULK_ROWS.filter(o=>o.choice==='imp
 // ═══════════════════════════════════════════════════════════
 function finalDs(v){if(!v)return '';return typeof v==='string'?v.slice(0,10):calendarDate(v)}
 function finalMissing(p){const a=[];if(!p.uid)a.push('UID');if(!p.payrollId)a.push('Payroll ID');if(!p.hireDate)a.push('Hiring Date');if(!p.firstName)a.push('First Name');if(!p.lastName)a.push('Last Name');return a}
-function finalImportedPlaceholder(p){const h=Array.isArray(p.history)?p.history:[];const imported=h.some(e=>e.type==='hired'&&String(e.notes||'').toLowerCase().includes('import'));const actualOut=h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&String(e.toPosition).toLowerCase().startsWith('other'));return imported&&!actualOut}
+function finalImportedPlaceholder(p){
+  const h=Array.isArray(p.history)?p.history:[];
+  // Never treat as placeholder if the person has a real exit (terminated/resigned)
+  if(h.some(e=>e.type==='resigned'||e.type==='terminated')) return false;
+  if(p.status==='terminated'||p.status==='resigned') return false;
+  const imported=h.some(e=>e.type==='hired'&&String(e.notes||'').toLowerCase().includes('import'));
+  const actualOut=h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&String(e.toPosition).toLowerCase().startsWith('other'));
+  return imported&&!actualOut;
+}
 function finalActiveToday(p){const st=String(p.status||'active').toLowerCase(),today=todayCalendarDate(),hd=finalDs(p.hireDate),ex=finalDs(p.exitDate);if(hd&&hd>today)return false;if(ex&&ex<today)return false;if(finalImportedPlaceholder(p))return true;return !['resigned','terminated','inactive','other'].includes(st)}
 function finalOutsideSPC(p){const h=Array.isArray(p.history)?p.history:[];const actualOut=h.filter(e=>e.type==='promoted'&&e.date<=todayCalendarDate()).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0];return !!(actualOut&&actualOut.toPosition&&String(actualOut.toPosition).toLowerCase().startsWith('other'))}
 function finalHistoryIncomplete(p){if(!p.hireDate)return true;const h=Array.isArray(p.history)?p.history:[];if(!h.some(e=>e.type==='hired'))return true;const hiredOther=h.some(e=>e.type==='hired'&&String(e.position||e.toPosition||'').toLowerCase().startsWith('other'));if(hiredOther&&!h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&!String(e.toPosition).toLowerCase().startsWith('other')))return true;return false}
@@ -5133,7 +5152,7 @@ renderPlanners=function(){
   _populateHireYears();
   const q=(document.getElementById('p-search')?.value||'').toLowerCase(),pos=document.getElementById('p-pos-fil')?.value||'',st=document.getElementById('p-status-fil')?.value||'all',hy=document.getElementById('p-hire-year')?.value||'',tbody=document.getElementById('p-tbody');if(!tbody)return;
   // Imported placeholder records were incorrectly stored as status=other in an earlier build. For current UI they are Active until user records a REAL transfer out.
-  PLANNERS.forEach(p=>{if(finalImportedPlaceholder(p)){p.status='active';delete p.exitDate;delete p.exitYear;delete p.exitReason;delete p.exitNotes}});
+  PLANNERS.forEach(p=>{if(finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'){p.status='active';delete p.exitDate;delete p.exitYear;delete p.exitReason;delete p.exitNotes}});
   const counts={all:PLANNERS.length,active:PLANNERS.filter(finalActiveToday).length,missing:PLANNERS.filter(p=>finalMissing(p).length).length,history:PLANNERS.filter(finalHistoryIncomplete).length,other:PLANNERS.filter(finalOutsideSPC).length};
   const strip=document.getElementById('emp-summary-strip');if(strip)strip.innerHTML=[['all','Total Registered'],['active','Active Today'],['missing','Missing Data'],['history','History Incomplete'],['other','Actual Transfer Out']].map(([k,l])=>`<div class="emp-sum ${k==='missing'?'warn':k==='history'?'bad':''} ${FINAL_EMP_FILTER===k?'on':''}" onclick="finalSetFilter('${k}')"><span>${l}</span><b>${counts[k]}</b></div>`).join('');
   const _psort=(document.getElementById('p-sort')||{}).value||'name';
@@ -5147,7 +5166,7 @@ renderPlanners=function(){
   tbody.innerHTML=list.length?list.map(p=>{const pst=p.status||'active',miss=finalMissing(p),hi=finalHistoryIncomplete(p),id=p._id;return `<tr data-id="${id}"><td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td><td><span class="uid-badge ${p.uid?'':'uid-missing'}">${p.uid||'MISSING'}</span></td><td style="font-weight:600">${p.firstName||''} ${p.lastName||''}<div class="miss-badges">${miss.map(x=>`<span class="miss-badge">Missing ${x}</span>`).join('')}${hi?'<span class="miss-badge hist-badge">History incomplete</span>':''}</div></td><td>${posBadge(p.position)}</td><td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td><td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td><td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate,p.exitDate)}</td><td>${statusPill(pst)}</td><td><div class="migration-actions"><button class="btn sm" onclick="finalEditById('${id}')">Edit</button>${p.uid&&pst==='active'?`<button class="btn sm promote" onclick="openPromote('${p.uid}')">⬆ History / Position</button>`:''}${p.uid&&pst==='active'?`<button class="btn sm danger" onclick="openExit('${p.uid}')">Exit</button>`:''}<button class="btn sm navy" onclick="finalHistoryById('${id}')">📋</button></div></td></tr>`}).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No employees found for this filter</td></tr>`;
 }
 // One-time safe database repair — runs only on records that carry the platform's own import marker and have no real transfer-out event.
-async function repairImportedMigrationStatuses(){const list=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));if(!list.length)return;for(let i=0;i<list.length;i+=400){const batch=db.batch();list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{status:'active',exitDate:firebase.firestore.FieldValue.delete(),exitYear:firebase.firestore.FieldValue.delete(),exitReason:firebase.firestore.FieldValue.delete(),exitNotes:firebase.firestore.FieldValue.delete(),updatedAt:new Date().toISOString()}));await batch.commit()}await loadPlanners();renderPlanners()}
+async function repairImportedMigrationStatuses(){const list=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));if(!list.length)return;for(let i=0;i<list.length;i+=400){const batch=db.batch();list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{status:'active',exitDate:firebase.firestore.FieldValue.delete(),exitYear:firebase.firestore.FieldValue.delete(),exitReason:firebase.firestore.FieldValue.delete(),exitNotes:firebase.firestore.FieldValue.delete(),updatedAt:new Date().toISOString()}));await batch.commit()}await loadPlanners();renderPlanners()}
 const _finalLoadAll=loadAll;loadAll=async function(){await _finalLoadAll();await repairImportedMigrationStatuses();renderPlanners()}
 </script><script id="firebase-guard-v2">window.addEventListener('beforeunload',function(e){if(_firebasePending>0){e.preventDefault();e.returnValue='Wait for Firebase save confirmation before leaving.';return e.returnValue;}});</script></body></html>
 
