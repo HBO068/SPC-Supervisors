@@ -2484,10 +2484,15 @@ function renderTurnaround(){
     PLANNERS.forEach(p=>{
       const curPos=(p.position||'');
       const fullName=((p.firstName||'')+' '+(p.lastName||'')).trim()||p.uid||'?';
+      // For hire events: always use p.hireDate as the authoritative date.
+      // h.date on a 'hired' history entry may reflect when it was entered, not the real hire date.
+      const hireDateKey=(p.hireDate||'').substring(0,7); // YYYY-MM
       const hireLabel=p.hireDate?` (hired ${p.hireDate})`:'';
       const fullNameHire=fullName+hireLabel;
       (p.history||[]).forEach(h=>{
-        if(!(h.date||'').startsWith(prefix)) return;
+        // For hired events use the actual hireDate, not h.date
+        const eventKey = h.type==='hired' ? hireDateKey : (h.date||'').substring(0,7);
+        if(eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
           const hirePos=h.position||h.toPosition||curPos;
           if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
@@ -2504,15 +2509,22 @@ function renderTurnaround(){
           const from=h.fromPosition||'';
           const to=h.toPosition||curPos;
           const fromIsOther=(from.toLowerCase()==='other'||from.toLowerCase().startsWith('other '));
+          const toIsOther=(to.toLowerCase()==='other'||to.toLowerCase().startsWith('other '));
+          // Skip anything going TO "Other" (transfer out handled separately)
+          if(toIsOther) return;
           // OPS pool:
-          //   Promoted OUT of ops → counts as "Promoted" (leaving ops pool)
-          if(role==='ops'&&isOpsPos(from)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
-          //   Promoted INTO ops from a REAL previous position (not "Other" placeholder) → counts as hired into ops
-          if(role==='ops'&&isOpsPos(to)&&!isOpsPos(from)&&!fromIsOther){ev.hired++;names.hired.push(`${fullName} (from ${from})`);}
+          //   From "Other" → Ops = first entry into SPC as ops planner → counts as HIRED (SPC hire date = h.date)
+          if(role==='ops'&&isOpsPos(to)&&fromIsOther){ev.hired++;names.hired.push(`${fullName} (joined SPC ${h.date})`);}
+          //   From a real SPC position → Ops = internal move into ops → counts as hired into ops pool
+          else if(role==='ops'&&isOpsPos(to)&&!isOpsPos(from)){ev.hired++;names.hired.push(`${fullName} (from ${from})`);}
+          //   Promoted OUT of ops to real position → leaving ops pool
+          if(role==='ops'&&isOpsPos(from)&&!fromIsOther){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
           // SUP pool:
-          //   Promoted FROM ops INTO supervisor → counts as hired into sup pool
-          if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(`${fullName} (promoted from Ops)`);}
-          //   Promoted OUT of supervisor → counts as leaving sup pool
+          //   From "Other" → Sup = first entry into SPC as supervisor → counts as HIRED
+          if(role==='sup'&&isSupPos(to)&&fromIsOther){ev.hired++;names.hired.push(`${fullName} (joined SPC ${h.date})`);}
+          //   From ops → Sup = promoted into sup pool
+          else if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(`${fullName} (promoted from Ops)`);}
+          //   Out of supervisor → leaving sup pool
           if(role==='sup'&&isSupPos(from)&&!isSupPos(to)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
         }
       });
