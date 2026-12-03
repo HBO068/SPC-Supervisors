@@ -2484,12 +2484,14 @@ function renderTurnaround(){
     PLANNERS.forEach(p=>{
       const curPos=(p.position||'');
       const fullName=((p.firstName||'')+' '+(p.lastName||'')).trim()||p.uid||'?';
+      const hireLabel=p.hireDate?` (hired ${p.hireDate})`:'';
+      const fullNameHire=fullName+hireLabel;
       (p.history||[]).forEach(h=>{
         if(!(h.date||'').startsWith(prefix)) return;
         if(h.type==='hired'){
           const hirePos=h.position||h.toPosition||curPos;
-          if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullName);}
-          if(role==='sup'&&isSupPos(hirePos)){ev.hired++;names.hired.push(fullName);}
+          if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
+          if(role==='sup'&&isSupPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
         } else if(h.type==='resigned'){
           const fromPos=h.fromPosition||curPos;
           if(role==='ops'&&isOpsPos(fromPos)){ev.resigned++;names.resigned.push(fullName);}
@@ -2501,9 +2503,17 @@ function renderTurnaround(){
         } else if(h.type==='promoted'){
           const from=h.fromPosition||'';
           const to=h.toPosition||curPos;
-          if(role==='ops'&&isOpsPos(from)){ev.promoted++;names.promoted.push(fullName);}
-          if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(fullName);}
-          if(role==='sup'&&isSupPos(from)&&!isSupPos(to)){ev.promoted++;names.promoted.push(fullName);}
+          const fromIsOther=(from.toLowerCase()==='other'||from.toLowerCase().startsWith('other '));
+          // OPS pool:
+          //   Promoted OUT of ops → counts as "Promoted" (leaving ops pool)
+          if(role==='ops'&&isOpsPos(from)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
+          //   Promoted INTO ops from a REAL previous position (not "Other" placeholder) → counts as hired into ops
+          if(role==='ops'&&isOpsPos(to)&&!isOpsPos(from)&&!fromIsOther){ev.hired++;names.hired.push(`${fullName} (from ${from})`);}
+          // SUP pool:
+          //   Promoted FROM ops INTO supervisor → counts as hired into sup pool
+          if(role==='sup'&&isOpsPos(from)&&isSupPos(to)){ev.hired++;names.hired.push(`${fullName} (promoted from Ops)`);}
+          //   Promoted OUT of supervisor → counts as leaving sup pool
+          if(role==='sup'&&isSupPos(from)&&!isSupPos(to)){ev.promoted++;names.promoted.push(`${fullName} → ${to}`);}
         }
       });
     });
