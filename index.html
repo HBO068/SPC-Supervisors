@@ -2490,8 +2490,12 @@ function renderTurnaround(){
       const hireLabel=p.hireDate?` (hired ${p.hireDate})`:'';
       const fullNameHire=fullName+hireLabel;
       (p.history||[]).forEach(h=>{
-        // For hired events use the actual hireDate, not h.date
-        const eventKey = h.type==='hired' ? hireDateKey : (h.date||'').substring(0,7);
+        // For hired events: match on p.hireDate (authoritative) OR h.date (the event date) — whichever is in this month.
+        // p.hireDate may be missing; h.date is what was entered in the history modal.
+        const hEventKey=(h.date||'').substring(0,7);
+        const eventKey = h.type==='hired'
+          ? (hireDateKey && hireDateKey===`${yStr}-${mStr}` ? hireDateKey : hEventKey)
+          : hEventKey;
         if(eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
           // Edit is ground truth: p.position is always the definitive current position.
