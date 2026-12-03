@@ -1910,17 +1910,21 @@ function openHistEventEdit(idx){
   // Build edit form based on event type
   let extraFields='';
   const _posOpts=(cur)=>['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst','Other'].map(o=>`<option value="${o}"${o===(cur||'')?' selected':''}>${o==='Other'?'Other (Outside SPC)':o}</option>`).join('');
+  const _lvlOpts=(cur)=>['','L1','L2','L3','L4','L5','L6'].map(o=>`<option value="${o}"${o===(cur||'')?' selected':''}>${o||'— No Level —'}</option>`).join('');
   const _selStyle='width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px';
+  const _lvlField=(cur)=>`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Level</label><br><select id="hev-level" style="${_selStyle}">${_lvlOpts(cur)}</select></div>`;
   if(ev.type==='hired'){
     extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Position</label><br>
       <select id="hev-pos" style="${_selStyle}">${_posOpts(ev.position)}</select></div>
+      ${_lvlField(ev.jobLevel)}
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Also update Hire Date field on profile?</label><br>
       <input type="checkbox" id="hev-updatehire" checked> <span style="font-size:12px">Yes — sync p.hireDate to this date</span></div>`;
   } else if(ev.type==='promoted'){
     extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">From Position</label><br>
       <select id="hev-from" style="${_selStyle}">${_posOpts(ev.fromPosition)}</select></div>
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">To Position</label><br>
-      <select id="hev-to" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>`;
+      <select id="hev-to" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>
+      ${_lvlField(ev.jobLevel)}`;
   }
 
   const html=`<div style="padding:4px">
@@ -1956,6 +1960,8 @@ async function saveHistEventEdit(idx){
 
   // Apply edits to the event
   ev.date=newDate;
+  const newLevel=(document.getElementById('hev-level')||{}).value;
+  if(newLevel!==undefined) ev.jobLevel=newLevel||'';
   if(ev.type==='hired'){
     const newPos=(document.getElementById('hev-pos')||{}).value||ev.position;
     ev.position=newPos;
