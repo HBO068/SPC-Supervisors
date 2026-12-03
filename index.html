@@ -1500,7 +1500,9 @@ function renderPlanners(){
     return;
   }
   tbody.innerHTML = list.map(p=>{
-    const pst = p.status||'active';
+    // Use computed status: finalOutsideSPC overrides raw p.status for display
+    const rawSt=p.status||'active';
+    const pst=(['terminated','resigned'].includes(rawSt))?rawSt:(finalOutsideSPC(p)?'other':rawSt);
     const hireFmt = fmtDate(p.hireDate);
     return `<tr>
       <td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td>
@@ -1976,6 +1978,27 @@ async function saveHistEventEdit(idx){
   if(ev.type==='hired'){
     const syncHire=(document.getElementById('hev-updatehire')||{}).checked;
     if(syncHire) upd.hireDate=newDate;
+  }
+  // If promoted event: check if this is the last promotion — if so, sync p.position and status
+  if(ev.type==='promoted'){
+    const sortedPromotions=events.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    const lastPromo=sortedPromotions[sortedPromotions.length-1];
+    if(lastPromo===ev){
+      const finalPos=ev.toPosition||'';
+      upd.position=finalPos;
+      if(isKnownSPCPos(finalPos)){
+        // Promoted back to a real SPC role — clear exit fields
+        upd.status='active';
+        upd.exitDate=firebase.firestore.FieldValue.delete();
+        upd.exitYear=firebase.firestore.FieldValue.delete();
+        upd.exitReason=firebase.firestore.FieldValue.delete();
+        upd.exitNotes=firebase.firestore.FieldValue.delete();
+      } else {
+        // Promoted to outside SPC — set transferred out
+        upd.status='other';
+        upd.exitDate=ev.date||newDate;
+      }
+    }
   }
 
   try{
@@ -5134,6 +5157,8 @@ async function confirmPeopleUpload(){const a=BULK_ROWS.filter(o=>o.choice==='imp
 // ═══════════════════════════════════════════════════════════
 // FINAL EMPLOYEE / HISTORY MIGRATION INTEGRITY LAYER
 // ═══════════════════════════════════════════════════════════
+const _KNOWN_SPC_POSITIONS=new Set(['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst']);
+function isKnownSPCPos(pos){return _KNOWN_SPC_POSITIONS.has(String(pos||'').trim());}
 function finalDs(v){if(!v)return '';return typeof v==='string'?v.slice(0,10):calendarDate(v)}
 function finalMissing(p){const a=[];if(!p.uid)a.push('UID');if(!p.payrollId)a.push('Payroll ID');if(!p.hireDate)a.push('Hiring Date');if(!p.firstName)a.push('First Name');if(!p.lastName)a.push('Last Name');return a}
 function finalImportedPlaceholder(p){
@@ -5142,12 +5167,11 @@ function finalImportedPlaceholder(p){
   if(h.some(e=>e.type==='resigned'||e.type==='terminated')) return false;
   if(p.status==='terminated'||p.status==='resigned') return false;
   const imported=h.some(e=>e.type==='hired'&&String(e.notes||'').toLowerCase().includes('import'));
-  const actualOut=h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&String(e.toPosition).toLowerCase().startsWith('other'));
+  // "actualOut" = any promotion to a non-SPC position (Other, Flow, HR, etc.)
+  const actualOut=h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&!isKnownSPCPos(e.toPosition));
   return imported&&!actualOut;
 }
 function finalActiveToday(p){const st=String(p.status||'active').toLowerCase(),today=todayCalendarDate(),hd=finalDs(p.hireDate),ex=finalDs(p.exitDate);if(hd&&hd>today)return false;if(ex&&ex<today)return false;if(finalImportedPlaceholder(p))return true;return !['resigned','terminated','inactive','other'].includes(st)}
-const _KNOWN_SPC_POSITIONS=new Set(['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst']);
-function isKnownSPCPos(pos){return _KNOWN_SPC_POSITIONS.has(String(pos||'').trim());}
 function finalOutsideSPC(p){
   // If current position is a known real SPC role, they are NOT outside SPC — Edit is ground truth.
   if(isKnownSPCPos(p.position)) return false;
@@ -5179,8 +5203,9 @@ const _vFinalRenderer=renderPlanners;
 renderPlanners=function(){
   _populateHireYears();
   const q=(document.getElementById('p-search')?.value||'').toLowerCase(),pos=document.getElementById('p-pos-fil')?.value||'',st=document.getElementById('p-status-fil')?.value||'all',hy=document.getElementById('p-hire-year')?.value||'',tbody=document.getElementById('p-tbody');if(!tbody)return;
-  // Imported placeholder records were incorrectly stored as status=other in an earlier build. For current UI they are Active until user records a REAL transfer out.
-  PLANNERS.forEach(p=>{if(finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'){p.status='active';delete p.exitDate;delete p.exitYear;delete p.exitReason;delete p.exitNotes}});
+  // Status display rule — single source of truth from Firebase, with one computed override:
+  // If the last promotion's toPosition is not a known SPC role → "Transferred Out" regardless of p.status.
+  // All other status values come directly from Firebase (terminated, resigned, active, other).
   const counts={all:PLANNERS.length,active:PLANNERS.filter(finalActiveToday).length,missing:PLANNERS.filter(p=>finalMissing(p).length).length,history:PLANNERS.filter(finalHistoryIncomplete).length,other:PLANNERS.filter(finalOutsideSPC).length};
   const strip=document.getElementById('emp-summary-strip');if(strip)strip.innerHTML=[['all','Total Registered'],['active','Active Today'],['missing','Missing Data'],['history','History Incomplete'],['other','Actual Transfer Out']].map(([k,l])=>`<div class="emp-sum ${k==='missing'?'warn':k==='history'?'bad':''} ${FINAL_EMP_FILTER===k?'on':''}" onclick="finalSetFilter('${k}')"><span>${l}</span><b>${counts[k]}</b></div>`).join('');
   const _psort=(document.getElementById('p-sort')||{}).value||'name';
@@ -5191,28 +5216,49 @@ renderPlanners=function(){
     if(_psort==='position'){const ia=_PORD.indexOf(a.position),ib=_PORD.indexOf(b.position),ra=ia===-1?99:ia,rb=ib===-1?99:ib;if(ra!==rb)return ra-rb;return((a.firstName||'')+' '+(a.lastName||'')).toLowerCase().localeCompare(((b.firstName||'')+' '+(b.lastName||'')).toLowerCase());}
     return 0;
   });
-  tbody.innerHTML=list.length?list.map(p=>{const pst=p.status||'active',miss=finalMissing(p),hi=finalHistoryIncomplete(p),id=p._id;return `<tr data-id="${id}"><td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td><td><span class="uid-badge ${p.uid?'':'uid-missing'}">${p.uid||'MISSING'}</span></td><td style="font-weight:600">${p.firstName||''} ${p.lastName||''}<div class="miss-badges">${miss.map(x=>`<span class="miss-badge">Missing ${x}</span>`).join('')}${hi?'<span class="miss-badge hist-badge">History incomplete</span>':''}</div></td><td>${posBadge(p.position)}</td><td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td><td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td><td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate,p.exitDate)}</td><td>${statusPill(pst)}</td><td><div class="migration-actions"><button class="btn sm" onclick="finalEditById('${id}')">Edit</button>${p.uid&&pst==='active'?`<button class="btn sm promote" onclick="openPromote('${p.uid}')">⬆ History / Position</button>`:''}${p.uid&&pst==='active'?`<button class="btn sm danger" onclick="openExit('${p.uid}')">Exit</button>`:''}<button class="btn sm navy" onclick="finalHistoryById('${id}')">📋</button></div></td></tr>`}).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No employees found for this filter</td></tr>`;
+  // computedStatus: single truth for display and button logic
+  // - terminated / resigned → always from Firebase
+  // - finalOutsideSPC → 'other' (Transferred Out), overrides raw 'active'
+  // - everything else → raw Firebase status
+  const computedStatus=p=>{const r=p.status||'active';if(r==='terminated'||r==='resigned')return r;if(finalOutsideSPC(p))return 'other';return r;};
+  tbody.innerHTML=list.length?list.map(p=>{const pst=computedStatus(p),miss=finalMissing(p),hi=finalHistoryIncomplete(p),id=p._id;return `<tr data-id="${id}"><td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td><td><span class="uid-badge ${p.uid?'':'uid-missing'}">${p.uid||'MISSING'}</span></td><td style="font-weight:600">${p.firstName||''} ${p.lastName||''}<div class="miss-badges">${miss.map(x=>`<span class="miss-badge">Missing ${x}</span>`).join('')}${hi?'<span class="miss-badge hist-badge">History incomplete</span>':''}</div></td><td>${posBadge(p.position)}</td><td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td><td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td><td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate,p.exitDate)}</td><td>${statusPill(pst)}</td><td><div class="migration-actions"><button class="btn sm" onclick="finalEditById('${id}')">Edit</button>${p.uid&&pst==='active'?`<button class="btn sm promote" onclick="openPromote('${p.uid}')">⬆ History / Position</button>`:''}${p.uid&&pst==='active'?`<button class="btn sm danger" onclick="openExit('${p.uid}')">Exit</button>`:''}<button class="btn sm navy" onclick="finalHistoryById('${id}')">📋</button></div></td></tr>`}).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No employees found for this filter</td></tr>`;
 }
-// One-time safe database repair — runs only on records that carry the platform's own import marker and have no real transfer-out event.
+// Database reconciliation — aligns Firebase status/position with career history.
+// Rule: history is the record of what happened; p.position and p.status must reflect the last event.
 async function repairImportedMigrationStatuses(){
-  const realSPCPos=p=>{ const pos=String(p.position||'').toLowerCase(); return pos&&pos!=='other'&&!pos.startsWith('other '); };
-  // Repair 1: imported placeholders with wrong status (original repair)
-  const list1=PLANNERS.filter(p=>finalImportedPlaceholder(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(String(p.status||'').toLowerCase()!=='active'||p.exitDate));
-  // Repair 2: employees with a real SPC position but stale 'other'/exit status in Firebase
-  // This happens when Edit was done but old bad status remained in Firestore
-  const list2=PLANNERS.filter(p=>realSPCPos(p)&&p.status!=='terminated'&&p.status!=='resigned'&&(p.status==='other'||p.exitDate));
-  const list=[...new Set([...list1,...list2])];
-  if(!list.length)return;
-  for(let i=0;i<list.length;i+=400){
+  const DEL=firebase.firestore.FieldValue.delete();
+  const toFix=[];
+  for(const p of PLANNERS){
+    // Never touch employees with real exits — their status is already set by saveExit
+    if(p.status==='terminated'||p.status==='resigned') continue;
+    const h=Array.isArray(p.history)?p.history:[];
+    // Find last promotion (sorted by date)
+    const lastPromo=h.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-1)[0];
+    if(lastPromo){
+      const toPos=lastPromo.toPosition||'';
+      const shouldBeOutside=!isKnownSPCPos(toPos); // promoted to non-SPC role = outside
+      if(shouldBeOutside){
+        // Should be Transferred Out
+        if(p.status!=='other'||!p.exitDate){
+          toFix.push({p,upd:{status:'other',position:toPos,exitDate:lastPromo.date,updatedAt:new Date().toISOString()}});
+        }
+      } else {
+        // Last promotion was to a real SPC role — should be Active, position = toPos
+        if(p.status==='other'||p.exitDate||(p.position!==toPos&&isKnownSPCPos(toPos))){
+          toFix.push({p,upd:{status:'active',position:toPos,exitDate:DEL,exitYear:DEL,exitReason:DEL,exitNotes:DEL,updatedAt:new Date().toISOString()}});
+        }
+      }
+    } else {
+      // No promotions — imported placeholder, should be active, position from p.position (Edit is ground truth)
+      if(finalImportedPlaceholder(p)&&(p.status!=='active'||p.exitDate)){
+        toFix.push({p,upd:{status:'active',exitDate:DEL,exitYear:DEL,exitReason:DEL,exitNotes:DEL,updatedAt:new Date().toISOString()}});
+      }
+    }
+  }
+  if(!toFix.length)return;
+  for(let i=0;i<toFix.length;i+=400){
     const batch=db.batch();
-    list.slice(i,i+400).forEach(p=>batch.update(db.collection('planners').doc(p._id),{
-      status:'active',
-      exitDate:firebase.firestore.FieldValue.delete(),
-      exitYear:firebase.firestore.FieldValue.delete(),
-      exitReason:firebase.firestore.FieldValue.delete(),
-      exitNotes:firebase.firestore.FieldValue.delete(),
-      updatedAt:new Date().toISOString()
-    }));
+    toFix.slice(i,i+400).forEach(({p,upd})=>batch.update(db.collection('planners').doc(p._id),upd));
     await batch.commit();
   }
   await loadPlanners();renderPlanners();
