@@ -2494,7 +2494,10 @@ function renderTurnaround(){
         const eventKey = h.type==='hired' ? hireDateKey : (h.date||'').substring(0,7);
         if(eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
-          const hirePos=h.position||h.toPosition||curPos;
+          // Edit is ground truth: p.position is always the definitive current position.
+          // The hired history event's position field may be stale (uploaded as 'Other' then corrected via Edit).
+          // Always use curPos (p.position) as the authoritative position for hired-event matching.
+          const hirePos=curPos||h.position||h.toPosition||'';
           if(role==='ops'&&isOpsPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
           if(role==='sup'&&isSupPos(hirePos)){ev.hired++;names.hired.push(fullNameHire);}
         } else if(h.type==='resigned'){
