@@ -5555,9 +5555,9 @@ async function saveContractEvent(){
   const ev={
     contractEventType: type,
     date: date,
-    notes: notes||undefined,
     recordedAt: new Date().toISOString()
   };
+  if(notes) ev.notes=notes;
   if(type==='cdd_start'||type==='cdd_renewal'){
     ev.cddDuration=dur;
     ev.endDate=addMonthsToDate(date,dur);
