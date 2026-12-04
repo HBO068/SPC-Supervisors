@@ -5609,7 +5609,6 @@ async function repairImportedMigrationStatuses(){
     }
     // No exit in history — skip if already correctly marked as exited
     if(p.status==='terminated'||p.status==='resigned') continue;
-    const h=Array.isArray(p.history)?p.history:[];
     // Find last promotion (sorted by date)
     const lastPromo=h.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-1)[0];
     if(lastPromo){
