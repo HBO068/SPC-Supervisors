@@ -1704,15 +1704,37 @@ async function savePlanner(){
       }
       data.order = PLANNERS.length;
       data.createdAt = new Date().toISOString();
+      const contractDate = hd||todayCalendarDate();
       // Auto-create hire history event
-      data.history = [{
+      const hireEvent = {
         type:'hired',
-        date: hd||todayCalendarDate(),
+        date: contractDate,
         position: data.position,
         jobLevel: data.jobLevel||'',
         notes:'Employee registered',
         recordedAt: new Date().toISOString()
-      }];
+      };
+      // Auto-create initial contract history event
+      const ct = data.contractType||'CDI';
+      let contractEvent = null;
+      if(ct==='CDI'){
+        contractEvent = {
+          contractEventType:'cdi_direct',
+          date: contractDate,
+          notes:'Initial contract at registration',
+          recordedAt: new Date().toISOString()
+        };
+      } else if(ct==='CDD'){
+        const dur = parseInt(document.getElementById('f-cdd-duration').value)||3;
+        contractEvent = {
+          contractEventType:'cdd_start',
+          date: contractDate,
+          cddDuration: dur,
+          notes:'Initial CDD at registration',
+          recordedAt: new Date().toISOString()
+        };
+      }
+      data.history = contractEvent ? [hireEvent, contractEvent] : [hireEvent];
       await db.collection('planners').add(data);
       toast('Employee added ✓');
     }
