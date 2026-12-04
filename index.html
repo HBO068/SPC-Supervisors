@@ -2000,6 +2000,15 @@ function _careerEvents(p){
   let arr=raw.map((ev,rawIdx)=>({...ev,_rawIdx:rawIdx}));
   // Filter: career events only (no contractEventType), valid type
   arr=arr.filter(ev=>ev&&ev.type&&!ev.contractEventType);
+  // Dedup exit events: keep only the LAST terminated and the LAST resigned
+  // (multiple saveExit calls can create duplicates in history)
+  const lastTerminated=arr.filter(e=>e.type==='terminated').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  const lastResigned=arr.filter(e=>e.type==='resigned').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+  arr=arr.filter(e=>{
+    if(e.type==='terminated') return e===lastTerminated;
+    if(e.type==='resigned') return e===lastResigned;
+    return true;
+  });
   // If no hired event, inject one from p.hireDate (virtual — no rawIdx, will be written on save)
   if(!arr.find(e=>e.type==='hired')&&p.hireDate){
     let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
