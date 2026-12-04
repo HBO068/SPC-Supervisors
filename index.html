@@ -1776,7 +1776,7 @@ const EXIT_REASONS = {
   ],
   'terminated-behaviour': ['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
   'terminated-performance': ['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
-  'terminated-contract': ['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
+  'terminated-contract': ['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
   'terminated': ['Mutual Agreement','Other']
 };
 // Helper: when editing a terminated event, update reason dropdown when type changes
@@ -1784,7 +1784,7 @@ function _updateHevReasons(){
   const cat=(document.getElementById('hev-termcat')||{}).value||'terminated';
   const sel=document.getElementById('hev-reason'); if(!sel) return;
   const map={
-    'terminated-contract':['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
+    'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
     'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
     'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
     'terminated':['Mutual Agreement','Other']
@@ -2030,7 +2030,7 @@ function openHistEventEdit(displayIdx){
       return `<option value="${v}"${ev.terminationCategory===v?' selected':''}>${lbl}</option>`;
     }).join('');
     const _termReasonMap={
-      'terminated-contract':['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
+      'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
       'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
       'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
       'terminated':['Mutual Agreement','Other']
@@ -5492,6 +5492,12 @@ function addMonthsToDate(dateStr, months){
   d.setMonth(d.getMonth()+months);
   return d.toISOString().slice(0,10);
 }
+function addDaysToDate(dateStr, days){
+  if(!dateStr) return '';
+  const d=new Date(dateStr+'T00:00:00');
+  d.setDate(d.getDate()+days);
+  return d.toISOString().slice(0,10);
+}
 // Days between two YYYY-MM-DD strings
 function daysBetween(a, b){
   return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/(1000*86400));
@@ -5722,22 +5728,37 @@ function _contractAlertsForEmployee(p){
       // Check if this CDD is still the active/latest one (not followed by a renewal or CDI)
       const laterEvs=evs.filter(e=>e.date>ev.date&&(e.contractEventType==='cdd_renewal'||e.contractEventType==='cdi_start'||e.contractEventType==='cdd_end'));
       if(laterEvs.length) return; // already resolved
+      // Alert 1: CDD ending soon (within 14 days)
       if(daysToEnd>=0 && daysToEnd<=14){
-        alerts.push({id:alertId, type:'warn', name, uid:p.uid||p._id,
+        alerts.push({id:alertId+'_end', type:'warn', name, uid:p.uid||p._id,
           msg:`CDD ending in ${daysToEnd} day${daysToEnd!==1?'s':''} (${fmtDate(end)}) — Decide: Renew CDD or Convert to CDI`,
           cddType:ev.contractEventType
         });
       }
+      // Alert 2: CDD trial period — 15 days after start
+      if(ev.contractEventType==='cdd_start'){
+        const trialAlertId=`${p._id}_cdd_trial_${ev.date}`;
+        if(!_dismissedAlerts.has(trialAlertId)){
+          const trialEnd=addDaysToDate(ev.date,15);
+          const daysToTrial=daysBetween(today,trialEnd);
+          if(daysToTrial>=0 && daysToTrial<=5){
+            alerts.push({id:trialAlertId, type:'warn', name, uid:p.uid||p._id,
+              msg:`CDD trial period ends ${fmtDate(trialEnd)} (15 days) — Confirm or end contract`
+            });
+          }
+        }
+      }
     }
 
     if(ev.contractEventType==='cdi_start'||ev.contractEventType==='cdi_direct'){
-      const trialEnd=addMonthsToDate(ev.date,3);
+      // CDI trial period: 1.5 months = 45 days
+      const trialEnd=addDaysToDate(ev.date,45);
       const daysToTrial=daysBetween(today,trialEnd);
       const laterEvs=evs.filter(e=>e.date>ev.date&&e.contractEventType==='cdi_trial_end');
       if(laterEvs.length) return;
       if(daysToTrial>=0 && daysToTrial<=14){
         alerts.push({id:alertId, type:'info', name, uid:p.uid||p._id,
-          msg:`CDI trial period ending in ${daysToTrial} day${daysToTrial!==1?'s':''} (${fmtDate(trialEnd)}) — 3-month CDI confirmation due`
+          msg:`CDI trial period ending in ${daysToTrial} day${daysToTrial!==1?'s':''} (${fmtDate(trialEnd)}) — 1.5-month CDI confirmation due`
         });
       }
     }
