@@ -1205,7 +1205,7 @@ tbody tr:hover td{background:var(--bg3)}
       <label class="lbl">Exit Date</label>
       <input type="date" id="exit-date">
     </div>
-    <div class="fl">
+    <div class="fl" id="exit-reason-wrap">
       <label class="lbl">Reason / Detail</label>
       <select id="exit-reason"></select>
     </div>
@@ -1825,12 +1825,13 @@ function updateExitReasons(){
   // For contract end: reason dropdown becomes the top-level category (hide it, show dedicated fields)
   if(mechWrap) mechWrap.style.display = isContract ? '' : 'none';
   if(whyWrap)  whyWrap.style.display  = isContract ? '' : 'none';
+  const reasonWrapExit = document.getElementById('exit-reason-wrap');
   if(isContract){
-    sel.closest('.fl').style.display='none'; // hide generic reason
+    if(reasonWrapExit) reasonWrapExit.style.display='none';
   } else {
-    sel.closest('.fl').style.display='';
+    if(reasonWrapExit) reasonWrapExit.style.display='';
     const opts = EXIT_REASONS[type] || EXIT_REASONS['terminated'];
-    sel.innerHTML = opts.map(o=>`<option>${o}</option>`).join('');
+    if(sel) sel.innerHTML = opts.map(o=>`<option>${o}</option>`).join('');
   }
 }
 function openExit(uid){
