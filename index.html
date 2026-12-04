@@ -5627,12 +5627,19 @@ function _renderContractHistory(p){
   }
   const dotClass={cdi_direct:'cd-cdi',cdd_start:'cd-cdd',cdd_renewal:'cd-renewal',cdi_start:'cd-cdi',cdd_end:'cd-end'};
   const icons={cdi_direct:'🏅',cdd_start:'📋',cdd_renewal:'🔄',cdi_start:'✅',cdd_end:'🔚'};
+  // Determine exit date for invalid-event warning
+  const _exitDateForWarning=p.exitDate||(()=>{
+    const h=Array.isArray(p.history)?p.history:[];
+    const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    return ex.length?ex[0].date:null;
+  })();
   // Tag each event with its raw index in p.history for safe editing
   const rawHistory=Array.isArray(p.history)?p.history:[];
   container.innerHTML=evs.map((ev)=>{
     const rawIdx=rawHistory.indexOf(ev); // safe: getContractEvents returns original references
     const dc=dotClass[ev.contractEventType]||'cd-cdd';
     const ic=icons[ev.contractEventType]||'📄';
+    const isInvalid=_exitDateForWarning && ev.date > _exitDateForWarning;
     let detail='';
     if(ev.contractEventType==='cdd_start'||ev.contractEventType==='cdd_renewal'){
       const end=ev.endDate||addMonthsToDate(ev.date,parseInt(ev.cddDuration||3));
@@ -5648,11 +5655,13 @@ function _renderContractHistory(p){
       detail=`<div class="contract-dates">Ended: <b>${fmtDate(ev.date)}</b></div><span class="contract-badge cb-ended">Ended</span>`;
     }
     const noteHtml=ev.notes?`<div class="hist-note">${ev.notes}</div>`:'';
-    return `<div class="contract-event">
+    const invalidWarning=isInvalid?`<div style="margin-top:5px;padding:4px 8px;background:#fff3cd;border:1px solid #ffc107;border-radius:4px;font-size:11px;color:#856404">⚠️ This event is after the exit date (${fmtDate(_exitDateForWarning)}) — please delete it</div>`:'';
+    return `<div class="contract-event" style="${isInvalid?'border-left:3px solid #ffc107;padding-left:8px;':''}">
       <div class="contract-dot ${dc}">${ic}</div>
       <div class="contract-body">
         <div class="contract-type-lbl">${contractEventLabel(ev)}</div>
         ${detail}
+        ${invalidWarning}
         ${noteHtml}
       </div>
       <button onclick="openEditContractEvent(${rawIdx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
@@ -5732,6 +5741,17 @@ async function saveContractEvent(){
   const dur=parseInt((document.getElementById('cef-duration')||{}).value||3);
   const notes=(document.getElementById('cef-notes')||{}).value.trim();
   if(!type||!date){ toast('Date is required','err'); return; }
+
+  // Block contract events dated after the employee's exit date
+  const exitDate=p.exitDate||(()=>{
+    const h=Array.isArray(p.history)?p.history:[];
+    const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    return ex.length?ex[0].date:null;
+  })();
+  if(exitDate && date > exitDate){
+    toast(`Cannot add contract event on ${date} — employee exited on ${exitDate}`,'err');
+    return;
+  }
 
   const ev={
     contractEventType: type,
