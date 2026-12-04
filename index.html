@@ -1807,30 +1807,28 @@ async function saveExit(){
   const date   = document.getElementById('exit-date').value;
   const reason = document.getElementById('exit-reason').value;
   const notes  = document.getElementById('exit-notes').value.trim();
-  // Build history event
+  // Build history event — no undefined/empty fields
   const exitEvent = {
     type: status,
     ...(terminationCategory && {terminationCategory}),
     date: date,
-    reason: reason,
-    notes: notes,
     recordedAt: new Date().toISOString()
   };
+  if(reason) exitEvent.reason=reason;
+  if(notes) exitEvent.notes=notes;
   const history = Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
   // Dedup: remove any existing resigned/terminated events before adding the new one
   // (prevents duplicate entries if the user clicked Exit multiple times)
   const cleanHistory = history.filter(h => h.type !== 'resigned' && h.type !== 'terminated');
   cleanHistory.push(exitEvent);
+  const exitUpd = {
+    exitYear: date ? parseInt(date.split('-')[0]) : new Date().getFullYear(),
+    history: cleanHistory,
+  };
+  if(reason) exitUpd.exitReason=reason;
+  if(notes) exitUpd.exitNotes=notes;
   try{
-    await db.collection('planners').doc(p._id).update({
-      status: status,
-      ...(terminationCategory && {terminationCategory}),
-      exitDate: date,
-      exitReason: reason,
-      exitNotes: notes,
-      exitYear: date ? parseInt(date.split('-')[0]) : new Date().getFullYear(),
-      history: cleanHistory,
-    });
+    await db.collection('planners').doc(p._id).update(exitUpd);
     const label = exitTypeRaw==='resigned' ? 'Resignation'
       : exitTypeRaw==='terminated-behaviour' ? 'Termination (Behavioural)'
       : exitTypeRaw==='terminated-performance' ? 'Termination (Performance)'
@@ -1897,8 +1895,9 @@ async function savePromotion(){
     recordedAt:new Date().toISOString()
   };
   const history=Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
-  // Dedup: if a promotion already exists on the same date, replace it instead of adding a new one
-  const existingIdx = history.findIndex(h=>h.type==='promoted' && h.date===date);
+  // Dedup: if a promotion already exists on the same date AND same from→to, replace it
+  // (prevents double-entry if user clicks Save twice or re-opens and re-saves)
+  const existingIdx = history.findIndex(h=>h.type==='promoted' && h.date===date && h.fromPosition===(p.position||'') && h.toPosition===newPos);
   if(existingIdx>=0){ history[existingIdx]=promEvent; }
   else { history.push(promEvent); }
   const upd={ position:newPos, history:history };
@@ -1935,14 +1934,24 @@ function openHistory(uid){
   openModal('modal-history');
 }
 
-function _renderHistContent(p){
-  let events=Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
-  if(!events.find(e=>e.type==='hired') && p.hireDate){
-    let hd=p.hireDate;
-    if(hd && hd.toDate) hd=calendarDate(hd);
-    events.unshift({type:'hired', date:hd, position:p.position, jobLevel:p.jobLevel||''});
+function _careerEvents(p){
+  // Returns only career events (not contract events), filtered and sorted, each tagged with rawIdx into p.history
+  const raw=Array.isArray(p.history)?p.history:_buildInitialHistory(p);
+  // Ensure a hired event exists
+  let arr=raw.map((ev,rawIdx)=>({...ev,_rawIdx:rawIdx}));
+  // Filter: career events only (no contractEventType), valid type
+  arr=arr.filter(ev=>ev&&ev.type&&!ev.contractEventType);
+  // If no hired event, inject one from p.hireDate (virtual — no rawIdx, will be written on save)
+  if(!arr.find(e=>e.type==='hired')&&p.hireDate){
+    let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
+    arr.unshift({type:'hired',date:hd,position:p.position,jobLevel:p.jobLevel||'',_virtual:true});
   }
-  events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  arr.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  return arr;
+}
+
+function _renderHistContent(p){
+  const events=_careerEvents(p);
   if(!events.length){
     document.getElementById('hist-content').innerHTML='<p style="color:var(--text3);text-align:center;padding:20px">No history recorded yet.</p>';
     return;
@@ -1950,7 +1959,7 @@ function _renderHistContent(p){
   const icons={hired:'🟢',promoted:'🔵',resigned:'🔴',terminated:'🔴'};
   const dotCls={hired:'hd-hire',promoted:'hd-promote',resigned:'hd-exit',terminated:'hd-exit'};
   const labels={hired:'Hired',promoted:'Promoted',resigned:'Resigned',terminated:'Terminated'};
-  let html=events.map((ev,idx)=>{
+  let html=events.map((ev,displayIdx)=>{
     const icon=icons[ev.type]||'⚪';
     const dc=dotCls[ev.type]||'hd-hire';
     const lbl=labels[ev.type]||ev.type;
@@ -1959,6 +1968,7 @@ function _renderHistContent(p){
     else if(ev.type==='promoted') detail=`<span>${ev.fromPosition||'—'} → <b>${ev.toPosition||'—'}</b>${ev.toLevel?' · Level: '+ev.toLevel:''}</span>`;
     else if(ev.type==='resigned'||ev.type==='terminated') detail=`<span>Reason: <b>${ev.reason||'—'}</b></span>`;
     const noteHtml=ev.notes?`<div class="hist-note">${ev.notes}</div>`:'';
+    // Pass displayIdx — openHistEventEdit will re-derive rawIdx from _careerEvents
     return `<div class="hist-event" style="position:relative">
       <div class="hist-dot ${dc}">${icon}</div>
       <div class="hist-body">
@@ -1967,23 +1977,19 @@ function _renderHistContent(p){
         <div class="hist-detail">${detail}</div>
         ${noteHtml}
       </div>
-      <button onclick="openHistEventEdit(${idx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
+      <button onclick="openHistEventEdit(${displayIdx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
     </div>`;
   }).join('');
   document.getElementById('hist-content').innerHTML=html;
 }
 
-function openHistEventEdit(idx){
+function openHistEventEdit(displayIdx){
   const p=PLANNERS.find(x=>x.uid===_histEditUid);
   if(!p) return;
-  let events=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
-  if(!events.find(e=>e.type==='hired')&&p.hireDate){
-    let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
-    events.unshift({type:'hired',date:hd,position:p.position,jobLevel:p.jobLevel||''});
-  }
-  events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const ev=events[idx];
+  const events=_careerEvents(p);
+  const ev=events[displayIdx];
   if(!ev) return;
+  const idx=displayIdx; // keep same variable name for the rest of the function
 
   // Build edit form based on event type
   let extraFields='';
@@ -2018,38 +2024,49 @@ function openHistEventEdit(idx){
   document.getElementById('hist-content').innerHTML=html;
 }
 
-async function saveHistEventEdit(idx){
+async function saveHistEventEdit(displayIdx){
   const p=PLANNERS.find(x=>x.uid===_histEditUid);
   if(!p) return;
-  let events=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
-  // Track if we injected a virtual hired event
-  let injectedHired=false;
-  if(!events.find(e=>e.type==='hired')&&p.hireDate){
-    let hd=p.hireDate; if(hd&&hd.toDate) hd=calendarDate(hd);
-    events.unshift({type:'hired',date:hd,position:p.position,jobLevel:p.jobLevel||''});
-    injectedHired=true;
-  }
-  events.sort((a,b)=>(a.date||'').localeCompare(b.date||''));
-  const ev=events[idx];
+  // Use _careerEvents to get the same list the display used
+  const displayEvents=_careerEvents(p);
+  const ev=displayEvents[displayIdx];
   if(!ev){toast('Event not found','err');return;}
+  // Work on the full raw history array (preserving contract events untouched)
+  let rawHistory=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
 
   const newDate=(document.getElementById('hev-date')||{}).value||ev.date;
   if(!newDate){toast('Date is required','err');return;}
 
-  // Apply edits to the event
-  ev.date=newDate;
-  const newLevel=(document.getElementById('hev-level')||{}).value;
-  if(newLevel!==undefined) ev.jobLevel=newLevel||'';
+  // Build updated version of this event
+  const updatedEv={...ev, date:newDate};
+  delete updatedEv._rawIdx; delete updatedEv._virtual;
+  if(ev.type==='hired'||ev.type==='promoted'){
+    const newLevel=(document.getElementById('hev-level')||{}).value;
+    if(newLevel!==undefined) updatedEv.jobLevel=newLevel||'';
+  }
   if(ev.type==='hired'){
     const newPos=(document.getElementById('hev-pos')||{}).value||ev.position;
-    ev.position=newPos;
+    updatedEv.position=newPos;
   } else if(ev.type==='promoted'){
-    ev.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
-    ev.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+    updatedEv.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
+    updatedEv.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
   }
+  updatedEv.editedAt=new Date().toISOString();
+
+  // Splice into raw history by _rawIdx (preserves contract events untouched)
+  if(ev._virtual){
+    // Was a virtual hire — write it into raw history for the first time
+    rawHistory.unshift(updatedEv);
+  } else if(ev._rawIdx!=null && ev._rawIdx>=0 && ev._rawIdx<rawHistory.length){
+    rawHistory[ev._rawIdx]=updatedEv;
+  } else {
+    toast('Could not locate event in history','err'); return;
+  }
+  // Strip any internal metadata keys from every entry before saving
+  const cleanHistory=rawHistory.map(h=>{const c={...h};delete c._rawIdx;delete c._virtual;return c;});
 
   // Build the update payload
-  const upd={history:events};
+  const upd={history:cleanHistory};
   // If hired event: also update p.hireDate if checkbox checked
   if(ev.type==='hired'){
     const syncHire=(document.getElementById('hev-updatehire')||{}).checked;
@@ -2057,29 +2074,26 @@ async function saveHistEventEdit(idx){
   }
   // If promoted event: check if this is the last promotion — if so, sync p.position and status
   if(ev.type==='promoted'){
-    const sortedPromotions=events.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    const sortedPromotions=cleanHistory.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     const lastPromo=sortedPromotions[sortedPromotions.length-1];
-    if(lastPromo===ev){
-      const finalPos=ev.toPosition||'';
+    if(lastPromo&&lastPromo.date===updatedEv.date&&lastPromo.fromPosition===updatedEv.fromPosition){
+      const finalPos=updatedEv.toPosition||'';
       upd.position=finalPos;
-      if(isKnownSPCPos(finalPos)){
-        // Promoted back to a real SPC role — clear exit fields
+      if(isKnownSPCPos(finalPos)&&!finalPos.toLowerCase().startsWith('other')){
         upd.status='active';
         upd.exitDate=firebase.firestore.FieldValue.delete();
         upd.exitYear=firebase.firestore.FieldValue.delete();
         upd.exitReason=firebase.firestore.FieldValue.delete();
         upd.exitNotes=firebase.firestore.FieldValue.delete();
       } else {
-        // Promoted to outside SPC — set transferred out
         upd.status='other';
-        upd.exitDate=ev.date||newDate;
+        upd.exitDate=updatedEv.date||newDate;
       }
     }
   }
 
   try{
     await db.collection('planners').doc(p._id).update(upd);
-    // Update local cache
     Object.assign(p, upd);
     toast('History event updated ✓','ok');
     _renderHistContent(p);
@@ -2711,8 +2725,8 @@ function renderTurnaround(){
           : hEventKey;
         if(!eventKey || eventKey !== `${yStr}-${mStr}`) return;
         if(h.type==='hired'){
-          // Edit is ground truth: p.position is always the definitive current position.
-          const hirePos=curPos||h.position||h.toPosition||'';
+          // Use position recorded AT hire time, not current position
+          const hirePos=h.position||h.toPosition||curPos||'';
           if(roleCheck(hirePos,role)){ev.hired++;names.hired.push(fullNameHire);}
         } else if(h.type==='resigned'){
           const fromPos=h.fromPosition||curPos;
@@ -2724,8 +2738,13 @@ function renderTurnaround(){
           const from=h.fromPosition||'';
           const to=h.toPosition||curPos;
           const fromIsOther=!isKnownSPCPos(from)||(from.toLowerCase()==='other'||from.toLowerCase().startsWith('other '));
-          const toIsOther=!isKnownSPCPos(to);
-          // Skip anything going TO outside SPC (transfer out handled separately)
+          const toIsOther=!isKnownSPCPos(to)||(to.toLowerCase()==='other'||to.toLowerCase().startsWith('other '));
+          // Leaving this role's pool to OUTSIDE SPC (transfer out) → count as Promoted Out
+          if(roleCheck(from,role)&&toIsOther){
+            ev.promoted++;names.promoted.push(`${fullName} → Outside SPC`);
+            return; // don't double-count below
+          }
+          // Skip anything else going TO outside SPC
           if(toIsOther) return;
           // Joining this role's pool:
           //   From "Other"/outside → this role = first SPC entry as this role → HIRED
@@ -5442,7 +5461,10 @@ function _renderContractHistory(p){
   }
   const dotClass={cdi_direct:'cd-cdi',cdd_start:'cd-cdd',cdd_renewal:'cd-renewal',cdi_start:'cd-cdi',cdd_end:'cd-end'};
   const icons={cdi_direct:'🏅',cdd_start:'📋',cdd_renewal:'🔄',cdi_start:'✅',cdd_end:'🔚'};
-  container.innerHTML=evs.map((ev,idx)=>{
+  // Tag each event with its raw index in p.history for safe editing
+  const rawHistory=Array.isArray(p.history)?p.history:[];
+  container.innerHTML=evs.map((ev)=>{
+    const rawIdx=rawHistory.indexOf(ev); // safe: getContractEvents returns original references
     const dc=dotClass[ev.contractEventType]||'cd-cdd';
     const ic=icons[ev.contractEventType]||'📄';
     let detail='';
@@ -5460,7 +5482,6 @@ function _renderContractHistory(p){
       detail=`<div class="contract-dates">Ended: <b>${fmtDate(ev.date)}</b></div><span class="contract-badge cb-ended">Ended</span>`;
     }
     const noteHtml=ev.notes?`<div class="hist-note">${ev.notes}</div>`:'';
-    const historyIdx=_contractEventFirebaseIdx(p,ev);
     return `<div class="contract-event">
       <div class="contract-dot ${dc}">${ic}</div>
       <div class="contract-body">
@@ -5468,15 +5489,9 @@ function _renderContractHistory(p){
         ${detail}
         ${noteHtml}
       </div>
-      <button onclick="openEditContractEvent(${historyIdx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
+      <button onclick="openEditContractEvent(${rawIdx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
     </div>`;
   }).join('');
-}
-
-// Get the actual index in p.history[] for a contract event (for editing)
-function _contractEventFirebaseIdx(p,ev){
-  const h=Array.isArray(p.history)?p.history:[];
-  return h.indexOf(ev);
 }
 
 // ══════════════════════════════════════
@@ -5489,11 +5504,11 @@ function openAddContractEvent(){
   _showContractEventForm(null);
 }
 
-function openEditContractEvent(histIdx){
-  _editingContractIdx=histIdx;
+function openEditContractEvent(rawIdx){
+  _editingContractIdx=rawIdx;
   const p=PLANNERS.find(x=>x.uid===_histEditUid);
   if(!p) return;
-  const ev=(Array.isArray(p.history)?p.history:[])[histIdx];
+  const ev=(Array.isArray(p.history)?p.history:[])[rawIdx];
   if(!ev) return;
   _showContractEventForm(ev);
 }
@@ -5566,10 +5581,15 @@ async function saveContractEvent(){
 
   let history=Array.isArray(p.history)?[...p.history]:_buildInitialHistory(p);
   if(_editingContractIdx>=0 && _editingContractIdx<history.length){
-    // preserve recordedAt of original
+    // Edit mode: replace in place, preserve original recordedAt
     ev.recordedAt=history[_editingContractIdx].recordedAt||ev.recordedAt;
     history[_editingContractIdx]=ev;
   } else {
+    // Add mode: dedup — for cdi_direct and cdd_end only one allowed; for cdi_start only one allowed
+    // For cdd_start/cdd_renewal multiple allowed (each CDD period)
+    // But prevent exact duplicate (same type + same date)
+    const exactDup=history.find(h=>h.contractEventType===type&&h.date===date);
+    if(exactDup){ toast('A contract event of this type already exists on this date','err'); return; }
     history.push(ev);
   }
 
