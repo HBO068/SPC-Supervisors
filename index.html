@@ -5381,9 +5381,10 @@ function daysBetween(a, b){
 }
 // Format a contract event type for display
 function contractEventLabel(ev){
+  if(ev.contractEventType==='cdi_direct') return `🏅 Direct CDI`;
   if(ev.contractEventType==='cdd_start') return `📋 CDD Started (${ev.cddDuration} months)`;
   if(ev.contractEventType==='cdd_renewal') return `🔄 CDD Renewed (${ev.cddDuration} months)`;
-  if(ev.contractEventType==='cdi_start') return `✅ Converted to CDI`;
+  if(ev.contractEventType==='cdi_start') return `✅ Converted to CDI (from CDD)`;
   if(ev.contractEventType==='cdd_end') return `🔚 CDD Ended`;
   return '📄 Contract Event';
 }
@@ -5417,8 +5418,8 @@ function _renderContractHistory(p){
     container.innerHTML='<p style="color:var(--text3);text-align:center;padding:20px">No contract events recorded yet.<br><small>Use "+ Add Contract Event" to record CDD/CDI history.</small></p>';
     return;
   }
-  const dotClass={cdd_start:'cd-cdd',cdd_renewal:'cd-renewal',cdi_start:'cd-cdi',cdd_end:'cd-end'};
-  const icons={cdd_start:'📋',cdd_renewal:'🔄',cdi_start:'✅',cdd_end:'🔚'};
+  const dotClass={cdi_direct:'cd-cdi',cdd_start:'cd-cdd',cdd_renewal:'cd-renewal',cdi_start:'cd-cdi',cdd_end:'cd-end'};
+  const icons={cdi_direct:'🏅',cdd_start:'📋',cdd_renewal:'🔄',cdi_start:'✅',cdd_end:'🔚'};
   container.innerHTML=evs.map((ev,idx)=>{
     const dc=dotClass[ev.contractEventType]||'cd-cdd';
     const ic=icons[ev.contractEventType]||'📄';
@@ -5427,6 +5428,9 @@ function _renderContractHistory(p){
       const end=ev.endDate||addMonthsToDate(ev.date,parseInt(ev.cddDuration||3));
       const badge=ev.status==='active'?'<span class="contract-badge cb-active">Active</span>':'<span class="contract-badge cb-ended">Ended</span>';
       detail=`<div class="contract-dates">Start: <b>${fmtDate(ev.date)}</b> · End: <b>${fmtDate(end)}</b> · Duration: <b>${ev.cddDuration||'?'} months</b></div>${badge}`;
+    } else if(ev.contractEventType==='cdi_direct'){
+      const trialEnd=addMonthsToDate(ev.date,3);
+      detail=`<div class="contract-dates">From: <b>${fmtDate(ev.date)}</b> · Trial ends: <b>${fmtDate(trialEnd)}</b></div><span class="contract-badge cb-cdi">Direct CDI</span>`;
     } else if(ev.contractEventType==='cdi_start'){
       const trialEnd=addMonthsToDate(ev.date,3);
       detail=`<div class="contract-dates">From: <b>${fmtDate(ev.date)}</b> · Trial ends: <b>${fmtDate(trialEnd)}</b></div><span class="contract-badge cb-cdi">Permanent</span>`;
@@ -5483,9 +5487,10 @@ function _showContractEventForm(ev){
     <div style="margin-bottom:10px">
       <label style="font-size:11px;font-weight:700;color:var(--text2);text-transform:uppercase;letter-spacing:.04em">Event Type</label>
       <select id="cef-type" style="${selStyle}" onchange="_updateContractForm()">
+        <option value="cdi_direct" ${curType==='cdi_direct'?'selected':''}>🏅 Direct CDI (no CDD)</option>
         <option value="cdd_start" ${curType==='cdd_start'?'selected':''}>📋 CDD Started</option>
         <option value="cdd_renewal" ${curType==='cdd_renewal'?'selected':''}>🔄 CDD Renewed</option>
-        <option value="cdi_start" ${curType==='cdi_start'?'selected':''}>✅ Converted to CDI</option>
+        <option value="cdi_start" ${curType==='cdi_start'?'selected':''}>✅ Converted to CDI (from CDD)</option>
         <option value="cdd_end" ${curType==='cdd_end'?'selected':''}>🔚 CDD Ended (no conversion)</option>
       </select>
     </div>
@@ -5548,7 +5553,7 @@ async function saveContractEvent(){
 
   // Also update p.contractType if converting to CDI
   const upd={history};
-  if(type==='cdi_start') upd.contractType='CDI';
+  if(type==='cdi_start'||type==='cdi_direct') upd.contractType='CDI';
   if(type==='cdd_start'||type==='cdd_renewal') upd.contractType='CDD';
 
   try{
@@ -5592,7 +5597,7 @@ function _contractAlertsForEmployee(p){
       }
     }
 
-    if(ev.contractEventType==='cdi_start'){
+    if(ev.contractEventType==='cdi_start'||ev.contractEventType==='cdi_direct'){
       const trialEnd=addMonthsToDate(ev.date,3);
       const daysToTrial=daysBetween(today,trialEnd);
       const laterEvs=evs.filter(e=>e.date>ev.date&&e.contractEventType==='cdi_trial_end');
