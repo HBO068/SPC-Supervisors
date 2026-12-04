@@ -5563,7 +5563,7 @@ renderPlanners=function(){
   if(strip)strip.innerHTML=`<div class="emp-strip-row">${row1.map(tile).join('')}</div><div class="emp-strip-row">${row2.map(tile).join('')}</div>`;
   const _psort=(document.getElementById('p-sort')||{}).value||'name';
   const _PORD=['Head of SPC','Head of COE','Planning Manager','SPC Managers','Planning Capabilities Lead','Planning Supervisor','Operations Planner','Data Analyst','Other'];
-  const list=PLANNERS.filter(p=>{const txt=((p.firstName||'')+' '+(p.lastName||'')+' '+(p.uid||'')+' '+(p.payrollId||'')).toLowerCase(),pst=_derivedExitStatus(p);return(!q||txt.includes(q))&&(!pos||p.position===pos)&&(st==='all'||pst===st)&&(!hy||finalDs(p.hireDate).startsWith(hy))&&finalMatches(p)}).sort((a,b)=>{
+  const list=PLANNERS.filter(p=>{const txt=((p.firstName||'')+' '+(p.lastName||'')+' '+(p.uid||'')+' '+(p.payrollId||'')).toLowerCase(),pst=_derivedExitStatus(p);return(!q||txt.includes(q))&&(!pos||p.position===pos)&&(st==='all'||pst===st)&&(!hy||(p.hireDate||'').startsWith(hy))&&finalMatches(p)}).sort((a,b)=>{
     if(_psort==='name'||_psort==='name-desc'){const na=((a.firstName||'')+' '+(a.lastName||'')).trim().toLowerCase(),nb=((b.firstName||'')+' '+(b.lastName||'')).trim().toLowerCase();return _psort==='name'?na.localeCompare(nb):nb.localeCompare(na);}
     if(_psort==='hire-asc'||_psort==='hire-desc'){const da=a.hireDate||'9999',db2=b.hireDate||'9999';return _psort==='hire-asc'?da.localeCompare(db2):db2.localeCompare(da);}
     if(_psort==='position'){const ia=_PORD.indexOf(a.position),ib=_PORD.indexOf(b.position),ra=ia===-1?99:ia,rb=ib===-1?99:ib;if(ra!==rb)return ra-rb;return((a.firstName||'')+' '+(a.lastName||'')).toLowerCase().localeCompare(((b.firstName||'')+' '+(b.lastName||'')).toLowerCase());}
