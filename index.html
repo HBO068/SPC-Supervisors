@@ -2079,8 +2079,8 @@ function openHistEventEdit(displayIdx){
 
   // Build edit form based on event type
   let extraFields='';
-  const _posOpts=(cur)=>['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst','Other'].map(o=>`<option value="${o}"${o===(cur||'')?' selected':''}>${o==='Other'?'Other (Outside SPC)':o}</option>`).join('');
-  const _lvlOpts=(cur)=>['','L1','L2','L3','L4','L5','L6'].map(o=>`<option value="${o}"${o===(cur||'')?' selected':''}>${o||'— No Level —'}</option>`).join('');
+  const _posOpts=(cur)=>['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst','__other__'].map(o=>`<option value="${o}"${(o==='__other__'&&cur&&!['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst'].includes(cur))||o===(cur||'')?' selected':''}>${o==='__other__'?'Other (Outside SPC)':o}</option>`).join('');
+  const _lvlOpts=(cur)=>['','L1','L2','L3','L4','L5','L6','L7'].map(o=>`<option value="${o}"${o===(cur||'')?' selected':''}>${o||'— No Level —'}</option>`).join('');
   const _selStyle='width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px';
   const _lvlField=(cur)=>`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Level</label><br><select id="hev-level" style="${_selStyle}">${_lvlOpts(cur)}</select></div>`;
   if(ev.type==='hired'){
@@ -2090,10 +2090,13 @@ function openHistEventEdit(displayIdx){
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Also update Hire Date field on profile?</label><br>
       <input type="checkbox" id="hev-updatehire" checked> <span style="font-size:12px">Yes — sync p.hireDate to this date</span></div>`;
   } else if(ev.type==='promoted'){
+    const _isOtherTo=ev.toPosition&&!['Operations Planner','Planning Supervisor','Planning Capabilities Lead','Planning Manager','Head of COE','Head of SPC','Data Analyst'].includes(ev.toPosition);
     extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">From Position</label><br>
       <select id="hev-from" style="${_selStyle}">${_posOpts(ev.fromPosition)}</select></div>
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">To Position</label><br>
-      <select id="hev-to" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>
+      <select id="hev-to" onchange="document.getElementById('hev-to-other-wrap').style.display=this.value==='__other__'?'block':'none'" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>
+      <div id="hev-to-other-wrap" style="margin-top:6px;${_isOtherTo?'':'display:none'}"><label style="font-size:12px;color:var(--text2)">Role / Department</label><br>
+      <input type="text" id="hev-to-other-desc" value="${_isOtherTo?(ev.toPosition||''):''}" placeholder="e.g. HR Manager, Finance Dept…" style="${_selStyle}"></div>
       ${_lvlField(ev.jobLevel)}
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Notes (optional)</label><br>
       <textarea id="hev-promo-notes" style="${_selStyle};height:52px;resize:vertical">${ev.notes||''}</textarea></div>`;
@@ -2121,7 +2124,7 @@ function openHistEventEdit(displayIdx){
       <div id="hev-contract-why-wrap" style="margin-top:8px;${isContractEdit?'':'display:none'}"><label style="font-size:12px;color:var(--text2)">Underlying Reason</label><br>
       <select id="hev-contract-why" style="${_selStyle}">${['Performance','Behavioural Issues','Other'].map(r=>`<option${ev.contractUnderlyingReason===r?' selected':''}>${r}</option>`).join('')}</select></div>`;
   } else if(ev.type==='resigned'){
-    const _resignOpts=['Better Opportunity','Salary','Personal Issues','Health issues','Mariage','Other'].map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
+    const _resignOpts=['Salary & Opportunities','Own Project','Personal issues','Health issues','Mariage','Other'].map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
     extraFields=`
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Exit Type</label><br>
         <select id="hev-exit-type" onchange="_updateHevExitType()" style="${_selStyle}">
@@ -2180,7 +2183,11 @@ async function saveHistEventEdit(displayIdx){
     updatedEv.position=newPos;
   } else if(ev.type==='promoted'){
     updatedEv.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
-    updatedEv.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+    const _hevToVal=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+    if(_hevToVal==='__other__'){
+      const _hevToDesc=(document.getElementById('hev-to-other-desc')||{}).value||'';
+      updatedEv.toPosition=_hevToDesc||ev.toPosition;
+    } else { updatedEv.toPosition=_hevToVal; }
     const hevPromoNotes=document.getElementById('hev-promo-notes');
     if(hevPromoNotes&&hevPromoNotes.value.trim()) updatedEv.notes=hevPromoNotes.value.trim();
     else delete updatedEv.notes;
