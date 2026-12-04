@@ -1776,7 +1776,7 @@ const EXIT_REASONS = {
   ],
   'terminated-behaviour': ['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
   'terminated-performance': ['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
-  'terminated-contract': ['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
+  'terminated-contract': ['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed','Performance','Behavioural Issues'],
   'terminated': ['Mutual Agreement','Other']
 };
 // Helper: when editing a terminated event, update reason dropdown when type changes
@@ -1784,7 +1784,7 @@ function _updateHevReasons(){
   const cat=(document.getElementById('hev-termcat')||{}).value||'terminated';
   const sel=document.getElementById('hev-reason'); if(!sel) return;
   const map={
-    'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
+    'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed','Performance','Behavioural Issues'],
     'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
     'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
     'terminated':['Mutual Agreement','Other']
@@ -2030,7 +2030,7 @@ function openHistEventEdit(displayIdx){
       return `<option value="${v}"${ev.terminationCategory===v?' selected':''}>${lbl}</option>`;
     }).join('');
     const _termReasonMap={
-      'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'],
+      'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed','Performance','Behavioural Issues'],
       'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
       'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
       'terminated':['Mutual Agreement','Other']
