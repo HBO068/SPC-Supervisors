@@ -1776,9 +1776,21 @@ const EXIT_REASONS = {
   ],
   'terminated-behaviour': ['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
   'terminated-performance': ['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
-  'terminated-contract': ['Contract End','Termination — Performance','Termination — Behavioural','Termination — Other'],
+  'terminated-contract': ['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
   'terminated': ['Mutual Agreement','Other']
 };
+// Helper: when editing a terminated event, update reason dropdown when type changes
+function _updateHevReasons(){
+  const cat=(document.getElementById('hev-termcat')||{}).value||'terminated';
+  const sel=document.getElementById('hev-reason'); if(!sel) return;
+  const map={
+    'terminated-contract':['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
+    'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
+    'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
+    'terminated':['Mutual Agreement','Other']
+  };
+  sel.innerHTML=(map[cat]||map['terminated']).map(r=>`<option>${r}</option>`).join('');
+}
 function updateExitReasons(){
   const type = document.getElementById('exit-type').value;
   const sel  = document.getElementById('exit-reason');
@@ -1966,7 +1978,10 @@ function _renderHistContent(p){
     let detail='';
     if(ev.type==='hired') detail=`<span>Position: <b>${ev.position||'—'}</b>${ev.jobLevel?' · Level: '+ev.jobLevel:''}</span>`;
     else if(ev.type==='promoted') detail=`<span>${ev.fromPosition||'—'} → <b>${ev.toPosition||'—'}</b>${ev.toLevel?' · Level: '+ev.toLevel:''}</span>`;
-    else if(ev.type==='resigned'||ev.type==='terminated') detail=`<span>Reason: <b>${ev.reason||'—'}</b></span>`;
+    else if(ev.type==='resigned'||ev.type==='terminated'){
+      const catLabel=ev.terminationCategory==='terminated-behaviour'?'Disciplinary':ev.terminationCategory==='terminated-performance'?'Performance':ev.terminationCategory==='terminated-contract'?'Contract End':null;
+      detail=`<span>${catLabel?`<b style="font-size:9px;background:#FEE2E2;color:#991B1B;padding:1px 5px;border-radius:4px;margin-right:4px">${catLabel}</b>`:''}Reason: <b>${ev.reason||'—'}</b></span>`;
+    }
     const noteHtml=ev.notes?`<div class="hist-note">${ev.notes}</div>`:'';
     // Pass displayIdx — openHistEventEdit will re-derive rawIdx from _careerEvents
     return `<div class="hist-event" style="position:relative">
@@ -2009,6 +2024,28 @@ function openHistEventEdit(displayIdx){
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">To Position</label><br>
       <select id="hev-to" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>
       ${_lvlField(ev.jobLevel)}`;
+  } else if(ev.type==='terminated'){
+    const _termCatOpts=['terminated-contract','terminated-performance','terminated-behaviour','terminated'].map(v=>{
+      const lbl=v==='terminated-contract'?'Contract End':v==='terminated-performance'?'Performance':v==='terminated-behaviour'?'Disciplinary / Behavioural':'Other';
+      return `<option value="${v}"${ev.terminationCategory===v?' selected':''}>${lbl}</option>`;
+    }).join('');
+    const _termReasonMap={
+      'terminated-contract':['End of CDD','Trial Period Not Passed','CDD Not Renewed','Mutual Agreement — Contract','Redundancy','Other'],
+      'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
+      'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
+      'terminated':['Mutual Agreement','Other']
+    };
+    const _initCat=ev.terminationCategory||(ev.reason&&['Behavioural Issues','Misconduct'].includes(ev.reason)?'terminated-behaviour':ev.reason&&['Performance','Failed Probation'].includes(ev.reason)?'terminated-performance':'terminated');
+    const _initReasons=_termReasonMap[_initCat]||_termReasonMap['terminated'];
+    const _termReasonOpts=_initReasons.map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
+    extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Termination Type</label><br>
+      <select id="hev-termcat" onchange="_updateHevReasons()" style="${_selStyle}">${_termCatOpts}</select></div>
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
+      <select id="hev-reason" style="${_selStyle}">${_termReasonOpts}</select></div>`;
+  } else if(ev.type==='resigned'){
+    const _resignOpts=['Better Opportunity','Salary','Personal Issues','Health issues','Mariage','Other'].map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
+    extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
+      <select id="hev-resign-reason" style="${_selStyle}">${_resignOpts}</select></div>`;
   }
 
   const html=`<div style="padding:4px">
@@ -2050,6 +2087,15 @@ async function saveHistEventEdit(displayIdx){
   } else if(ev.type==='promoted'){
     updatedEv.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
     updatedEv.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+  } else if(ev.type==='terminated'){
+    const hevTermCat=document.getElementById('hev-termcat');
+    const hevTermReason=document.getElementById('hev-reason');
+    if(hevTermCat) updatedEv.terminationCategory=hevTermCat.value;
+    if(hevTermReason&&hevTermReason.value) updatedEv.reason=hevTermReason.value;
+    if(updatedEv.terminationCategory) upd_termcat=updatedEv.terminationCategory; // forward for Firebase sync
+  } else if(ev.type==='resigned'){
+    const hevResignReason=document.getElementById('hev-resign-reason');
+    if(hevResignReason&&hevResignReason.value) updatedEv.reason=hevResignReason.value;
   }
   updatedEv.editedAt=new Date().toISOString();
 
@@ -2078,6 +2124,7 @@ async function saveHistEventEdit(displayIdx){
     upd.exitDate=updatedEv.date;
     upd.exitYear=parseInt((updatedEv.date||'').split('-')[0])||new Date().getFullYear();
     if(updatedEv.reason) upd.exitReason=updatedEv.reason;
+    if(updatedEv.terminationCategory) upd.terminationCategory=updatedEv.terminationCategory;
     if(updatedEv.notes) upd.exitNotes=updatedEv.notes;
   }
   // For promoted event: sync p.position and status from last promotion
@@ -3641,6 +3688,7 @@ function _dashNormalizeReason(r){
   if(r.includes('Mariage') || r.includes('Marriage')) return 'Mariage';
   if(r.includes('Performance')) return 'Performance';
   if(r.includes('Behavioural') || r.includes('Behavioral')) return 'Behavioural Issues';
+  if(r.includes('Contract')||r.includes('CDD')||r.includes('Trial')||r.includes('Redundan')) return 'Contract End';
   return r;
 }
 
@@ -3676,6 +3724,15 @@ function _dashGetTerminations(){
         if(p.terminationCategory==='terminated-behaviour') reason='Behavioural Issues';
         else if(p.terminationCategory==='terminated-performance') reason='Performance';
         else if(p.terminationCategory==='terminated-contract') reason='Contract End';
+        // Also check last terminated history event for terminationCategory (catches history-edit path)
+        if(!p.terminationCategory){
+          const lastTermEv=(Array.isArray(p.history)?p.history:[]).filter(h=>h.type==='terminated').sort((a,b)=>(b.date||'').localeCompare(a.date||''))[0];
+          if(lastTermEv&&lastTermEv.terminationCategory){
+            if(lastTermEv.terminationCategory==='terminated-behaviour') reason='Behavioural Issues';
+            else if(lastTermEv.terminationCategory==='terminated-performance') reason='Performance';
+            else if(lastTermEv.terminationCategory==='terminated-contract') reason='Contract End';
+          }
+        }
         liveTerms.push({year:y, name:(p.firstName||'')+' '+(p.lastName||''),
                         reason, source:'live'});
       }
