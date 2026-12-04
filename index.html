@@ -624,10 +624,10 @@ tbody tr:hover td{background:var(--bg3)}
           <div class="filter-bar">
             <select id="r-month">
               <option value="all">Full Year</option>
-              <option value="0">January</option><option value="1">February</option><option value="2">March</option>
-              <option value="3">April</option><option value="4">May</option><option value="5">June</option>
-              <option value="6">July</option><option value="7">August</option><option value="8">September</option>
-              <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+              <option value="0">Janvier</option><option value="1">Février</option><option value="2">Mars</option>
+              <option value="3">Avril</option><option value="4">Mai</option><option value="5">Juin</option>
+              <option value="6">Juillet</option><option value="7">Août</option><option value="8">Septembre</option>
+              <option value="9">Octobre</option><option value="10">Novembre</option><option value="11">Décembre</option>
             </select>
             <input type="text" id="r-search" placeholder="Search…" oninput="renderRoster()" style="width:130px">
             <select id="r-status" onchange="renderRoster()">
@@ -813,18 +813,18 @@ tbody tr:hover td{background:var(--bg3)}
               <option value="period">Payroll Period (18→17)</option>
             </select>
             <select id="pay-month" onchange="renderPayroll()" style="display:none">
-              <option value="1">Jan 18 → Feb 17</option>
-              <option value="2">Feb 18 → Mar 17</option>
-              <option value="3">Mar 18 → Apr 17</option>
-              <option value="4">Apr 18 → May 17</option>
-              <option value="5">May 18 → Jun 17</option>
-              <option value="6">Jun 18 → Jul 17</option>
-              <option value="7">Jul 18 → Aug 17</option>
-              <option value="8">Aug 18 → Sep 17</option>
+              <option value="1">Jan 18 → Fév 17</option>
+              <option value="2">Fév 18 → Mar 17</option>
+              <option value="3">Mar 18 → Avr 17</option>
+              <option value="4">Avr 18 → Mai 17</option>
+              <option value="5">Mai 18 → Juin 17</option>
+              <option value="6">Juin 18 → Juil 17</option>
+              <option value="7">Juil 18 → Aoû 17</option>
+              <option value="8">Aoû 18 → Sep 17</option>
               <option value="9">Sep 18 → Oct 17</option>
               <option value="10">Oct 18 → Nov 17</option>
-              <option value="11">Nov 18 → Dec 17</option>
-              <option value="12">Dec 18 → Jan 17</option>
+              <option value="11">Nov 18 → Déc 17</option>
+              <option value="12">Déc 18 → Jan 17</option>
             </select>
           </div>
         </div>
@@ -1535,7 +1535,7 @@ function renderPlanners(){
     const name = ((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase();
     const matchQ   = !q || name.includes(q) || (p.payrollId||'').toLowerCase().includes(q);
     const matchPos = !pos || p.position===pos;
-    const pst = p.status||'active';
+    const pst = _derivedExitStatus(p);
     const matchSt  = st==='all' ? true : pst===st;
     const matchHY  = !hy || (p.hireDate||'').startsWith(hy);
     return matchQ && matchPos && matchSt && matchHY;
@@ -1564,8 +1564,8 @@ function renderPlanners(){
     return;
   }
   tbody.innerHTML = list.map(p=>{
-    // Use computed status: finalOutsideSPC overrides raw p.status for display
-    const rawSt=p.status||'active';
+    // Use derived status: history is ground truth, then p.status, then finalOutsideSPC
+    const rawSt=_derivedExitStatus(p);
     const pst=(['terminated','resigned'].includes(rawSt))?rawSt:(finalOutsideSPC(p)?'other':rawSt);
     const hireFmt = fmtDate(p.hireDate);
     return `<tr>
@@ -1605,7 +1605,7 @@ function openAddPlanner(){
   // populate reports-to
   const rs=document.getElementById('f-reportsto');
   rs.innerHTML='<option value="">— None —</option>';
-  PLANNERS.filter(p=>(p.status||'active')==='active').forEach(p=>{
+  PLANNERS.filter(p=>_derivedExitStatus(p)==='active').forEach(p=>{
     const o=document.createElement('option');
     o.value=p.uid; o.textContent=`${p.firstName||''} ${p.lastName||''} (${p.uid})`;
     rs.appendChild(o);
@@ -1796,6 +1796,13 @@ const EXIT_REASONS = {
   'terminated-contract': ['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed','Performance','Behavioural Issues'],
   'terminated': ['Mutual Agreement','Other']
 };
+// Helper: when editing a resigned event, switching exit type shows/hides the right fields
+function _updateHevExitType(){
+  const val=(document.getElementById('hev-exit-type')||{}).value||'resigned';
+  const resignWrap=document.getElementById('hev-resign-reason-wrap');
+  if(resignWrap) resignWrap.style.display=val==='resigned'?'':'none';
+}
+
 // Helper: when editing a terminated event, update reason dropdown when type changes
 function _updateHevReasons(){
   const cat=(document.getElementById('hev-termcat')||{}).value||'terminated';
@@ -1881,10 +1888,18 @@ async function saveExit(){
   const cleanHistory = history.filter(h => h.type !== 'resigned' && h.type !== 'terminated');
   cleanHistory.push(exitEvent);
   const exitUpd = {
+    status: status,                                                          // FIX: always write status
+    exitDate: date,                                                          // FIX: always write exitDate
     exitYear: date ? parseInt(date.split('-')[0]) : new Date().getFullYear(),
     history: cleanHistory,
   };
-  if(reason) exitUpd.exitReason=reason;
+  if(terminationCategory) exitUpd.terminationCategory=terminationCategory;  // FIX: write category
+  if(isContract && contractMechanism) exitUpd.contractMechanism=contractMechanism;
+  if(isContract && contractWhy) exitUpd.contractUnderlyingReason=contractWhy;
+  const displayReason=isContract
+    ? contractMechanism+(contractWhy&&contractWhy!=='Other'?` (${contractWhy})`:'')
+    : reason;
+  if(displayReason) exitUpd.exitReason=displayReason;
   if(notes) exitUpd.exitNotes=notes;
   try{
     await db.collection('planners').doc(p._id).update(exitUpd);
@@ -2079,7 +2094,9 @@ function openHistEventEdit(displayIdx){
       <select id="hev-from" style="${_selStyle}">${_posOpts(ev.fromPosition)}</select></div>
       <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">To Position</label><br>
       <select id="hev-to" style="${_selStyle}">${_posOpts(ev.toPosition)}</select></div>
-      ${_lvlField(ev.jobLevel)}`;
+      ${_lvlField(ev.jobLevel)}
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Notes (optional)</label><br>
+      <textarea id="hev-promo-notes" style="${_selStyle};height:52px;resize:vertical">${ev.notes||''}</textarea></div>`;
   } else if(ev.type==='terminated'){
     const _termCatOpts=['terminated-contract','terminated-performance','terminated-behaviour','terminated'].map(v=>{
       const lbl=v==='terminated-contract'?'Contract End':v==='terminated-performance'?'Performance':v==='terminated-behaviour'?'Disciplinary / Behavioural':'Other';
@@ -2105,8 +2122,23 @@ function openHistEventEdit(displayIdx){
       <select id="hev-contract-why" style="${_selStyle}">${['Performance','Behavioural Issues','Other'].map(r=>`<option${ev.contractUnderlyingReason===r?' selected':''}>${r}</option>`).join('')}</select></div>`;
   } else if(ev.type==='resigned'){
     const _resignOpts=['Better Opportunity','Salary','Personal Issues','Health issues','Mariage','Other'].map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
-    extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
-      <select id="hev-resign-reason" style="${_selStyle}">${_resignOpts}</select></div>`;
+    extraFields=`
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Exit Type</label><br>
+        <select id="hev-exit-type" onchange="_updateHevExitType()" style="${_selStyle}">
+          <option value="resigned" selected>Resigned</option>
+          <option value="terminated-performance">Terminated — Performance</option>
+          <option value="terminated-behaviour">Terminated — Disciplinary / Behavioural</option>
+          <option value="terminated-contract">Terminated — Contract End</option>
+          <option value="terminated">Terminated — Other</option>
+        </select>
+      </div>
+      <div id="hev-resign-reason-wrap" style="margin-top:8px">
+        <label style="font-size:12px;color:var(--text2)">Reason</label><br>
+        <select id="hev-resign-reason" style="${_selStyle}">${_resignOpts}</select>
+      </div>
+      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Notes (optional)</label><br>
+        <textarea id="hev-notes" style="${_selStyle};height:52px;resize:vertical">${ev.notes||''}</textarea>
+      </div>`;
   }
 
   const html=`<div style="padding:4px">
@@ -2114,6 +2146,7 @@ function openHistEventEdit(displayIdx){
     <div><label style="font-size:12px;color:var(--text2)">Date</label><br>
       <input type="date" id="hev-date" value="${ev.date||''}" style="width:100%;padding:6px;border:1px solid var(--border);border-radius:4px;background:var(--bg);color:var(--text1);margin-top:4px"></div>
     ${extraFields}
+    ${(ev.type==='terminated')?`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Notes (optional)</label><br><textarea id="hev-notes" style="${_selStyle};height:52px;resize:vertical">${ev.notes||''}</textarea></div>`:''}
     <div style="margin-top:16px;display:flex;gap:8px;justify-content:flex-end">
       <button onclick="_renderHistContent(PLANNERS.find(x=>x.uid===_histEditUid))" style="padding:6px 14px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text1);cursor:pointer">Cancel</button>
       <button onclick="saveHistEventEdit(${idx})" style="padding:6px 14px;border:none;border-radius:4px;background:var(--accent);color:#fff;cursor:pointer;font-weight:600">Save</button>
@@ -2148,6 +2181,9 @@ async function saveHistEventEdit(displayIdx){
   } else if(ev.type==='promoted'){
     updatedEv.fromPosition=(document.getElementById('hev-from')||{}).value||ev.fromPosition;
     updatedEv.toPosition=(document.getElementById('hev-to')||{}).value||ev.toPosition;
+    const hevPromoNotes=document.getElementById('hev-promo-notes');
+    if(hevPromoNotes&&hevPromoNotes.value.trim()) updatedEv.notes=hevPromoNotes.value.trim();
+    else delete updatedEv.notes;
   } else if(ev.type==='terminated'){
     const hevTermCat=document.getElementById('hev-termcat');
     const hevTermReason=document.getElementById('hev-reason');
@@ -2163,8 +2199,26 @@ async function saveHistEventEdit(displayIdx){
       updatedEv.reason=hevTermReason.value;
     }
   } else if(ev.type==='resigned'){
-    const hevResignReason=document.getElementById('hev-resign-reason');
-    if(hevResignReason&&hevResignReason.value) updatedEv.reason=hevResignReason.value;
+    const newExitType=(document.getElementById('hev-exit-type')||{}).value||'resigned';
+    const isNowTerminated=newExitType.startsWith('terminated');
+    if(isNowTerminated){
+      // User changed resigned → terminated — rebuild as terminated event
+      updatedEv.type='terminated';
+      updatedEv.terminationCategory=newExitType;
+      delete updatedEv.reason;
+    } else {
+      const hevResignReason=document.getElementById('hev-resign-reason');
+      if(hevResignReason&&hevResignReason.value) updatedEv.reason=hevResignReason.value;
+    }
+    const hevNotes=document.getElementById('hev-notes');
+    if(hevNotes&&hevNotes.value.trim()) updatedEv.notes=hevNotes.value.trim();
+    else delete updatedEv.notes;
+  }
+  // Notes for terminated events
+  if(ev.type==='terminated'){
+    const hevNotes=document.getElementById('hev-notes');
+    if(hevNotes&&hevNotes.value.trim()) updatedEv.notes=hevNotes.value.trim();
+    else delete updatedEv.notes;
   }
   updatedEv.editedAt=new Date().toISOString();
 
@@ -2245,8 +2299,8 @@ async function setRosterYear(y){
 // ══════════════════════════════════════
 // ROSTER
 // ══════════════════════════════════════
-const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-const DAYS=['S','M','T','W','T','F','S'];
+const MONTHS=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+const DAYS=['D','L','M','M','J','V','S'];
 const BASE_CODES  =['M','A','N','ADM','Off'];
 const MOD_CODES   =['/H','/C','/L'];  // WFH, Compensation, Lateness
 const LEAVE_CODES =['CAL','PAL','EL','SL','PH','CP','BT','TRN','CN','DL','ML','BL','CCL','ABS','AA','SGL','CL','SD','SH'];
@@ -2332,7 +2386,7 @@ function renderRoster(){
   // If viewing a specific month, hide employees whose exit was before that month.
   // If viewing full year, show exited employees but lock cells after exit date.
   const planners = PLANNERS.filter(p=>{
-    const pst=p.status||'active';
+    const pst=_derivedExitStatus(p);
     if(p.position==='Head of COE'||p.position==='Head of SPC') return false;
     const matchQ  = !q || ((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q);
     if(!matchQ) return false;
@@ -2665,7 +2719,7 @@ function renderLeaves(){
   const y=document.getElementById('lv-year').value||'2026';
   const q=(document.getElementById('lv-search').value||'').toLowerCase();
   const tbody=document.getElementById('lv-tbody');
-  const list=PLANNERS.filter(p=>(p.status||'active')==='active' && p.position!=='Head of COE' && p.position!=='Head of SPC')
+  const list=PLANNERS.filter(p=>_derivedExitStatus(p)==='active' && p.position!=='Head of COE' && p.position!=='Head of SPC')
     .filter(p=>!q||((p.firstName||'')+(p.lastName||'')).toLowerCase().includes(q));
   tbody.innerHTML=list.map(p=>{
     const ytd=calcYTDGiven(p,y);
@@ -2779,7 +2833,7 @@ function _initTTYear(){
 
 function renderTurnaround(){
   const y=parseInt(document.getElementById('tt-year').value)||new Date().getFullYear();
-  const MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const MONTHS=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
   const body=document.getElementById('tt-body');
 
   // ── Compute actuals per month for OPS Planners and Supervisors ──
@@ -2800,9 +2854,10 @@ function renderTurnaround(){
       if(ed<firstDay) return false;
     }
     // Must not be exited before this year entirely
-    const st=p.status||'active';
-    if((st==='resigned'||st==='terminated'||st==='other')&&p.exitDate){
-      const ed=new Date(p.exitDate+'T00:00:00');
+    const st=_derivedExitStatus(p);
+    const _exitD=p.exitDate||(()=>{const h=Array.isArray(p.history)?p.history:[];const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));return ex.length?ex[0].date:null;})();
+    if((st==='resigned'||st==='terminated'||st==='other')&&_exitD){
+      const ed=new Date(_exitD+'T00:00:00');
       if(ed<firstDay) return false;
     }
     if(st==='other'&&!p.exitDate && (p.history||[]).some(h=>h.type==='promoted'&&h.fromPosition&&h.toPosition&&String(h.toPosition).toLowerCase().startsWith('other'))) return false; // actual manual transfer out only
@@ -3117,9 +3172,10 @@ function _refreshTotalsOnly(y){
     const firstDay=new Date(yr,m,1);const lastDay=new Date(yr,m+1,0);
     if(p.hireDate){const hd=new Date(p.hireDate+'T00:00:00');if(hd>lastDay) return false;}
     if(p.exitDate){const ed=new Date(p.exitDate+'T00:00:00');if(ed<firstDay) return false;}
-    const st=p.status||'active';
-    if((st==='resigned'||st==='terminated'||st==='other')&&p.exitDate){const ed=new Date(p.exitDate+'T00:00:00');if(ed<firstDay) return false;}
-    if(st==='other'&&!p.exitDate && (p.history||[]).some(h=>h.type==='promoted'&&h.fromPosition&&h.toPosition&&String(h.toPosition).toLowerCase().startsWith('other'))) return false;
+    const st=_derivedExitStatus(p);
+    const _xd=p.exitDate||(()=>{const h=Array.isArray(p.history)?p.history:[];const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));return ex.length?ex[0].date:null;})();
+    if((st==='resigned'||st==='terminated'||st==='other')&&_xd){const ed=new Date(_xd+'T00:00:00');if(ed<firstDay) return false;}
+    if(st==='other'&&!_xd && (p.history||[]).some(h=>h.type==='promoted'&&h.fromPosition&&h.toPosition&&String(h.toPosition).toLowerCase().startsWith('other'))) return false;
     return true;
   }
   function posAtMonth(p,yr,m){
@@ -3767,8 +3823,10 @@ function _dashGetResignations(){
   const liveResign = [];
   if(typeof PLANNERS !== 'undefined'){
     PLANNERS.forEach(p=>{
-      if(p.status==='resigned' && p.exitDate){
-        const y = p.exitYear || parseInt((p.exitDate||'').split('-')[0]);
+      const _pst=_derivedExitStatus(p);
+      const _pex=p.exitDate||(()=>{const h=Array.isArray(p.history)?p.history:[];const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));return ex.length?ex[0].date:null;})();
+      if(_pst==='resigned' && _pex){
+        const y = p.exitYear || parseInt((_pex||'').split('-')[0]);
         if(!y) return;
         liveResign.push({year:y, name:(p.firstName||'')+' '+(p.lastName||''),
                          reason:_dashNormalizeReason(p.exitReason), source:'live'});
@@ -3785,8 +3843,10 @@ function _dashGetTerminations(){
   const liveTerms = [];
   if(typeof PLANNERS !== 'undefined'){
     PLANNERS.forEach(p=>{
-      if(p.status==='terminated' && p.exitDate){
-        const y = p.exitYear || parseInt((p.exitDate||'').split('-')[0]);
+      const _pst2=_derivedExitStatus(p);
+      const _pex2=p.exitDate||(()=>{const h=Array.isArray(p.history)?p.history:[];const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));return ex.length?ex[0].date:null;})();
+      if(_pst2==='terminated' && _pex2){
+        const y = p.exitYear || parseInt((_pex2||'').split('-')[0]);
         if(!y) return;
         // Determine sub-type from terminationCategory
         let reason = _dashNormalizeReason(p.exitReason);
@@ -4605,7 +4665,7 @@ async function applyHistoryImport(){
 // ══════════════════════════════════════
 async function exportRosterCSV(){
   const rows=[['#','Payroll ID','UID','Name','Position']];
-  PLANNERS.filter(p=>(p.status||'active')==='active').forEach((p,i)=>{
+  PLANNERS.filter(p=>_derivedExitStatus(p)==='active').forEach((p,i)=>{
     rows.push([i+1,p.payrollId,p.uid,(p.firstName||'')+(p.lastName?(' '+p.lastName):''),p.position]);
   });
   const csv=rows.map(r=>r.map(c=>typeof c==='string'&&c.includes(',')?`"${c}"`:c).join(',')).join('\n');
@@ -4652,7 +4712,7 @@ function renderPayroll(){
   const tbody=document.getElementById('payroll-tbody');
   if(!tbody) return;
 
-  const rows=PLANNERS.filter(p=>(p.status||'active')!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC').map(p=>{
+  const rows=PLANNERS.filter(p=>_derivedExitStatus(p)!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC').map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let workDays=0,cal=0,el=0,sl=0,otherLeave=0,lateHrs=0,cCount=0,cpTaken=0;
     const slDates=[];
@@ -4704,7 +4764,7 @@ function renderPayroll(){
 function renderOrganigram(){
   const el=document.getElementById('org-chart');
   if(!el) return;
-  const active=PLANNERS.filter(p=>(p.status||'active')==='active');
+  const active=PLANNERS.filter(p=>_derivedExitStatus(p)==='active');
   if(!active.length){el.innerHTML='<p style="color:var(--text3);padding:20px">No employees to display.</p>';return;}
 
   // Build children map
@@ -5116,7 +5176,7 @@ async function saveWorkloadData(){
   await db.collection('settings').doc('workload_data').set(payload);
 }
 
-const MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONTHS_SHORT = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
 const DEFAULT_RATIO = 100; // flights per planner per month baseline
 
 function renderWorkload(){
@@ -5393,12 +5453,39 @@ function finalImportedPlaceholder(p){
   const actualOut=h.some(e=>e.type==='promoted'&&e.fromPosition&&e.toPosition&&!isKnownSPCPos(e.toPosition));
   return imported&&!actualOut;
 }
-function finalActiveToday(p){const st=String(p.status||'active').toLowerCase(),today=todayCalendarDate(),hd=finalDs(p.hireDate),ex=finalDs(p.exitDate);if(hd&&hd>today)return false;if(ex&&ex<today)return false;if(finalImportedPlaceholder(p))return true;return !['resigned','terminated','inactive','other'].includes(st)}
+function finalActiveToday(p){
+  const today=todayCalendarDate();
+  const hd=finalDs(p.hireDate);
+  if(hd&&hd>today) return false;
+  // Derive exit date from history if p.exitDate not yet written (e.g. saveExit bug in old data)
+  const histExitDate=(()=>{
+    const h=Array.isArray(p.history)?p.history:[];
+    const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    return ex.length?ex[0].date:null;
+  })();
+  const ex=finalDs(p.exitDate||histExitDate);
+  if(ex&&ex<=today) return false;
+  // Derive status from history if p.status not yet written
+  const h=Array.isArray(p.history)?p.history:[];
+  const lastCareer=h.filter(e=>e&&e.type&&!e.contractEventType).sort((a,b)=>(a.date||'').localeCompare(b.date||'')).slice(-1)[0];
+  if(lastCareer&&(lastCareer.type==='terminated'||lastCareer.type==='resigned')) return false;
+  const st=String(p.status||'active').toLowerCase();
+  if(finalImportedPlaceholder(p)) return true;
+  return !['resigned','terminated','inactive','other'].includes(st);
+}
+function _derivedExitStatus(p){
+  // Single source of truth: history exit event overrides p.status
+  const h=Array.isArray(p.history)?p.history:[];
+  const ex=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(ex.length) return ex[0].type;
+  return p.status||'active';
+}
 function finalOutsideSPC(p){
   // If current position is a known real SPC role, they are NOT outside SPC — Edit is ground truth.
   if(isKnownSPCPos(p.position)) return false;
-  // If status is explicitly terminated or resigned, not a transfer out.
-  if(p.status==='terminated'||p.status==='resigned') return false;
+  // If status is terminated or resigned (from history or Firebase), not a transfer out.
+  const st=_derivedExitStatus(p);
+  if(st==='terminated'||st==='resigned') return false;
   const h=Array.isArray(p.history)?p.history:[];
   const actualOut=h.filter(e=>e.type==='promoted'&&e.date<=todayCalendarDate()).sort((a,b)=>a.date.localeCompare(b.date)).slice(-1)[0];
   if(!actualOut||!actualOut.toPosition) return false;
@@ -5476,7 +5563,7 @@ renderPlanners=function(){
   if(strip)strip.innerHTML=`<div class="emp-strip-row">${row1.map(tile).join('')}</div><div class="emp-strip-row">${row2.map(tile).join('')}</div>`;
   const _psort=(document.getElementById('p-sort')||{}).value||'name';
   const _PORD=['Head of SPC','Head of COE','Planning Manager','SPC Managers','Planning Capabilities Lead','Planning Supervisor','Operations Planner','Data Analyst','Other'];
-  const list=PLANNERS.filter(p=>{const txt=((p.firstName||'')+' '+(p.lastName||'')+' '+(p.uid||'')+' '+(p.payrollId||'')).toLowerCase(),pst=p.status||'active';return(!q||txt.includes(q))&&(!pos||p.position===pos)&&(st==='all'||pst===st)&&(!hy||finalDs(p.hireDate).startsWith(hy))&&finalMatches(p)}).sort((a,b)=>{
+  const list=PLANNERS.filter(p=>{const txt=((p.firstName||'')+' '+(p.lastName||'')+' '+(p.uid||'')+' '+(p.payrollId||'')).toLowerCase(),pst=_derivedExitStatus(p);return(!q||txt.includes(q))&&(!pos||p.position===pos)&&(st==='all'||pst===st)&&(!hy||finalDs(p.hireDate).startsWith(hy))&&finalMatches(p)}).sort((a,b)=>{
     if(_psort==='name'||_psort==='name-desc'){const na=((a.firstName||'')+' '+(a.lastName||'')).trim().toLowerCase(),nb=((b.firstName||'')+' '+(b.lastName||'')).trim().toLowerCase();return _psort==='name'?na.localeCompare(nb):nb.localeCompare(na);}
     if(_psort==='hire-asc'||_psort==='hire-desc'){const da=a.hireDate||'9999',db2=b.hireDate||'9999';return _psort==='hire-asc'?da.localeCompare(db2):db2.localeCompare(da);}
     if(_psort==='position'){const ia=_PORD.indexOf(a.position),ib=_PORD.indexOf(b.position),ra=ia===-1?99:ia,rb=ib===-1?99:ib;if(ra!==rb)return ra-rb;return((a.firstName||'')+' '+(a.lastName||'')).toLowerCase().localeCompare(((b.firstName||'')+' '+(b.lastName||'')).toLowerCase());}
@@ -5506,7 +5593,21 @@ async function repairImportedMigrationStatuses(){
   const DEL=firebase.firestore.FieldValue.delete();
   const toFix=[];
   for(const p of PLANNERS){
-    // Never touch employees with real exits — their status is already set by saveExit
+    // FIX: Repair employees whose history says exited but p.status was never written (old saveExit bug)
+    const h=Array.isArray(p.history)?p.history:[];
+    const histExit=h.filter(e=>e&&(e.type==='terminated'||e.type==='resigned')).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    if(histExit.length){
+      const exitEv=histExit[0];
+      const needsRepair=p.status!==exitEv.type||!p.exitDate||(p.exitDate!==exitEv.date);
+      if(needsRepair){
+        const repUpd={status:exitEv.type,exitDate:exitEv.date,exitYear:parseInt((exitEv.date||'').split('-')[0])||new Date().getFullYear()};
+        if(exitEv.reason) repUpd.exitReason=exitEv.reason;
+        if(exitEv.terminationCategory) repUpd.terminationCategory=exitEv.terminationCategory;
+        toFix.push({p,upd:{...repUpd,updatedAt:new Date().toISOString()}});
+      }
+      continue; // already handled — don't apply normal active/promotion logic
+    }
+    // No exit in history — skip if already correctly marked as exited
     if(p.status==='terminated'||p.status==='resigned') continue;
     const h=Array.isArray(p.history)?p.history:[];
     // Find last promotion (sorted by date)
@@ -5880,7 +5981,7 @@ function renderContractAlerts(){
   if(!container) return;
   const all=[];
   PLANNERS.forEach(p=>{
-    if(p.status==='terminated'||p.status==='resigned') return;
+    const _dst=_derivedExitStatus(p); if(_dst==='terminated'||_dst==='resigned') return;
     _contractAlertsForEmployee(p).forEach(a=>all.push(a));
   });
   if(!all.length){ container.innerHTML=''; return; }
