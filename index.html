@@ -5664,7 +5664,10 @@ function _renderContractHistory(p){
         ${invalidWarning}
         ${noteHtml}
       </div>
-      <button onclick="openEditContractEvent(${rawIdx})" style="position:absolute;right:0;top:50%;transform:translateY(-50%);font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
+      <div style="position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;gap:4px">
+        ${isInvalid?`<button onclick="deleteContractEvent(${rawIdx})" style="font-size:11px;padding:3px 8px;border:1px solid #dc3545;border-radius:4px;background:#fff0f0;color:#dc3545;cursor:pointer;font-weight:700">🗑️ Delete</button>`:''}
+        <button onclick="openEditContractEvent(${rawIdx})" style="font-size:11px;padding:3px 8px;border:1px solid var(--border);border-radius:4px;background:var(--bg2);color:var(--text2);cursor:pointer">✏️ Edit</button>
+      </div>
     </div>`;
   }).join('');
 }
@@ -5686,6 +5689,23 @@ function openEditContractEvent(rawIdx){
   const ev=(Array.isArray(p.history)?p.history:[])[rawIdx];
   if(!ev) return;
   _showContractEventForm(ev);
+}
+
+async function deleteContractEvent(rawIdx){
+  const p=PLANNERS.find(x=>x.uid===_histEditUid);
+  if(!p) return;
+  const history=Array.isArray(p.history)?[...p.history]:[];
+  const ev=history[rawIdx];
+  if(!ev||!ev.contractEventType){ toast('Event not found','err'); return; }
+  if(!confirm(`Delete "${contractEventLabel(ev)}" on ${fmtDate(ev.date)}? This cannot be undone.`)) return;
+  history.splice(rawIdx,1);
+  try{
+    await db.collection('planners').doc(p._id).update({history});
+    p.history=history;
+    toast('Contract event deleted ✓','ok');
+    _renderContractHistory(p);
+    renderContractAlerts();
+  }catch(e){ toast('Delete failed: '+e.message,'err'); }
 }
 
 function _showContractEventForm(ev){
