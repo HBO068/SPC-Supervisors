@@ -1556,7 +1556,7 @@ function renderPlanners(){
       <td><span class="uid-badge">${p.uid||'—'}</span></td>
       <td style="font-weight:600">${p.firstName||''} ${p.lastName||''}</td>
       <td>${posBadge(p.position)}</td>
-      <td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td>
+      <td style="font-size:11px;color:var(--text2)">${_displayContractType(p)}</td>
       <td style="font-size:11px;color:var(--text3)">${hireFmt}</td>
       <td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate, p.exitDate)}</td>
       <td>${statusPill(pst)}</td>
@@ -5420,6 +5420,21 @@ function addMonthsToDate(dateStr, months){
 function daysBetween(a, b){
   return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/(1000*86400));
 }
+// Derive the displayed contract type from the LATEST contract history event.
+// This is the single source of truth — p.contractType is only a fallback for
+// employees who have no contract history recorded yet.
+function _displayContractType(p){
+  const evs=(Array.isArray(p.history)?p.history:[]).filter(e=>e&&e.contractEventType).sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+  if(!evs.length) return p.contractType||'—';
+  const last=evs[evs.length-1];
+  if(last.contractEventType==='cdi_direct') return 'CDI';
+  if(last.contractEventType==='cdi_start') return 'CDI';
+  if(last.contractEventType==='cdd_start') return `CDD (${last.cddDuration||'?'}m)`;
+  if(last.contractEventType==='cdd_renewal') return `CDD (${last.cddDuration||'?'}m)`;
+  if(last.contractEventType==='cdd_end') return 'CDD Ended';
+  return p.contractType||'—';
+}
+
 // Format a contract event type for display
 function contractEventLabel(ev){
   if(ev.contractEventType==='cdi_direct') return `🏅 Direct CDI`;
