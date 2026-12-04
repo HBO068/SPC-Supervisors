@@ -1605,7 +1605,7 @@ function openAddPlanner(){
   // populate reports-to
   const rs=document.getElementById('f-reportsto');
   rs.innerHTML='<option value="">— None —</option>';
-  PLANNERS.filter(p=>_derivedExitStatus(p)==='active').forEach(p=>{
+  PLANNERS.filter(p=>(p.status||'active')==='active').forEach(p=>{
     const o=document.createElement('option');
     o.value=p.uid; o.textContent=`${p.firstName||''} ${p.lastName||''} (${p.uid})`;
     rs.appendChild(o);
@@ -4665,7 +4665,7 @@ async function applyHistoryImport(){
 // ══════════════════════════════════════
 async function exportRosterCSV(){
   const rows=[['#','Payroll ID','UID','Name','Position']];
-  PLANNERS.filter(p=>_derivedExitStatus(p)==='active').forEach((p,i)=>{
+  PLANNERS.filter(p=>(p.status||'active')==='active').forEach((p,i)=>{
     rows.push([i+1,p.payrollId,p.uid,(p.firstName||'')+(p.lastName?(' '+p.lastName):''),p.position]);
   });
   const csv=rows.map(r=>r.map(c=>typeof c==='string'&&c.includes(',')?`"${c}"`:c).join(',')).join('\n');
@@ -4712,7 +4712,7 @@ function renderPayroll(){
   const tbody=document.getElementById('payroll-tbody');
   if(!tbody) return;
 
-  const rows=PLANNERS.filter(p=>_derivedExitStatus(p)!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC').map(p=>{
+  const rows=PLANNERS.filter(p=>(p.status||'active')!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC').map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let workDays=0,cal=0,el=0,sl=0,otherLeave=0,lateHrs=0,cCount=0,cpTaken=0;
     const slDates=[];
@@ -4764,7 +4764,7 @@ function renderPayroll(){
 function renderOrganigram(){
   const el=document.getElementById('org-chart');
   if(!el) return;
-  const active=PLANNERS.filter(p=>_derivedExitStatus(p)==='active');
+  const active=PLANNERS.filter(p=>(p.status||'active')==='active');
   if(!active.length){el.innerHTML='<p style="color:var(--text3);padding:20px">No employees to display.</p>';return;}
 
   // Build children map
@@ -5981,7 +5981,7 @@ function renderContractAlerts(){
   if(!container) return;
   const all=[];
   PLANNERS.forEach(p=>{
-    const _dst=_derivedExitStatus(p); if(_dst==='terminated'||_dst==='resigned') return;
+    if(p.status==='terminated'||p.status==='resigned') return;
     _contractAlertsForEmployee(p).forEach(a=>all.push(a));
   });
   if(!all.length){ container.innerHTML=''; return; }
