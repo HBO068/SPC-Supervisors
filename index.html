@@ -1209,6 +1209,23 @@ tbody tr:hover td{background:var(--bg3)}
       <label class="lbl">Reason / Detail</label>
       <select id="exit-reason"></select>
     </div>
+    <div class="fl" id="exit-contract-mechanism-wrap" style="display:none">
+      <label class="lbl">Contract End Mechanism</label>
+      <select id="exit-contract-mechanism">
+        <option value="CDD Trial Period Not Passed">CDD Trial Period Not Passed</option>
+        <option value="CDI Trial Period Not Passed">CDI Trial Period Not Passed</option>
+        <option value="End of CDD">End of CDD</option>
+        <option value="CDD Not Renewed">CDD Not Renewed</option>
+      </select>
+    </div>
+    <div class="fl" id="exit-contract-why-wrap" style="display:none">
+      <label class="lbl">Underlying Reason</label>
+      <select id="exit-contract-why">
+        <option value="Performance">Performance</option>
+        <option value="Behavioural Issues">Behavioural Issues</option>
+        <option value="Other">Other</option>
+      </select>
+    </div>
     <div class="fl">
       <label class="lbl">Notes</label>
       <textarea id="exit-notes" placeholder="Additional details…"></textarea>
@@ -1782,20 +1799,39 @@ const EXIT_REASONS = {
 // Helper: when editing a terminated event, update reason dropdown when type changes
 function _updateHevReasons(){
   const cat=(document.getElementById('hev-termcat')||{}).value||'terminated';
-  const sel=document.getElementById('hev-reason'); if(!sel) return;
-  const map={
-    'terminated-contract':['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed','Performance','Behavioural Issues'],
-    'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
-    'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
-    'terminated':['Mutual Agreement','Other']
-  };
-  sel.innerHTML=(map[cat]||map['terminated']).map(r=>`<option>${r}</option>`).join('');
+  const sel=document.getElementById('hev-reason');
+  const reasonWrap=document.getElementById('hev-reason-wrap');
+  const mechWrap=document.getElementById('hev-contract-mech-wrap');
+  const whyWrap=document.getElementById('hev-contract-why-wrap');
+  const isContract=cat==='terminated-contract';
+  if(reasonWrap) reasonWrap.style.display=isContract?'none':'';
+  if(mechWrap) mechWrap.style.display=isContract?'':'none';
+  if(whyWrap) whyWrap.style.display=isContract?'':'none';
+  if(!isContract&&sel){
+    const map={
+      'terminated-performance':['Performance','Failure to Meet KPIs','Persistent Underperformance','Failed Probation','Skills Mismatch','Other'],
+      'terminated-behaviour':['Behavioural Issues','Misconduct','Repeated Absenteeism','Insubordination','Harassment / Workplace Violation','Policy Breach','Other'],
+      'terminated':['Mutual Agreement','Other']
+    };
+    sel.innerHTML=(map[cat]||map['terminated']).map(r=>`<option>${r}</option>`).join('');
+  }
 }
 function updateExitReasons(){
   const type = document.getElementById('exit-type').value;
   const sel  = document.getElementById('exit-reason');
-  const opts = EXIT_REASONS[type] || EXIT_REASONS['terminated'];
-  sel.innerHTML = opts.map(o=>`<option>${o}</option>`).join('');
+  const mechWrap = document.getElementById('exit-contract-mechanism-wrap');
+  const whyWrap  = document.getElementById('exit-contract-why-wrap');
+  const isContract = type==='terminated-contract';
+  // For contract end: reason dropdown becomes the top-level category (hide it, show dedicated fields)
+  if(mechWrap) mechWrap.style.display = isContract ? '' : 'none';
+  if(whyWrap)  whyWrap.style.display  = isContract ? '' : 'none';
+  if(isContract){
+    sel.closest('.fl').style.display='none'; // hide generic reason
+  } else {
+    sel.closest('.fl').style.display='';
+    const opts = EXIT_REASONS[type] || EXIT_REASONS['terminated'];
+    sel.innerHTML = opts.map(o=>`<option>${o}</option>`).join('');
+  }
 }
 function openExit(uid){
   exitUID = uid;
@@ -1817,7 +1853,10 @@ async function saveExit(){
   const status = isTermination ? 'terminated' : 'resigned';
   const terminationCategory = isTermination ? exitTypeRaw : null; // e.g. 'terminated-behaviour'
   const date   = document.getElementById('exit-date').value;
-  const reason = document.getElementById('exit-reason').value;
+  const isContract = exitTypeRaw==='terminated-contract';
+  const reason = isContract ? '' : document.getElementById('exit-reason').value;
+  const contractMechanism = isContract ? (document.getElementById('exit-contract-mechanism')||{}).value||'' : '';
+  const contractWhy = isContract ? (document.getElementById('exit-contract-why')||{}).value||'' : '';
   const notes  = document.getElementById('exit-notes').value.trim();
   // Build history event — no undefined/empty fields
   const exitEvent = {
@@ -1826,7 +1865,14 @@ async function saveExit(){
     date: date,
     recordedAt: new Date().toISOString()
   };
-  if(reason) exitEvent.reason=reason;
+  if(isContract){
+    if(contractMechanism) exitEvent.contractMechanism=contractMechanism;
+    if(contractWhy) exitEvent.contractUnderlyingReason=contractWhy;
+    // Combined reason string for display/analysis
+    exitEvent.reason=contractMechanism+(contractWhy&&contractWhy!=='Other'?` (${contractWhy})`:'');
+  } else {
+    if(reason) exitEvent.reason=reason;
+  }
   if(notes) exitEvent.notes=notes;
   const history = Array.isArray(p.history) ? [...p.history] : _buildInitialHistory(p);
   // Dedup: remove any existing resigned/terminated events before adding the new one
@@ -2038,10 +2084,15 @@ function openHistEventEdit(displayIdx){
     const _initCat=ev.terminationCategory||(ev.reason&&['Behavioural Issues','Misconduct'].includes(ev.reason)?'terminated-behaviour':ev.reason&&['Performance','Failed Probation'].includes(ev.reason)?'terminated-performance':'terminated');
     const _initReasons=_termReasonMap[_initCat]||_termReasonMap['terminated'];
     const _termReasonOpts=_initReasons.map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
+    const isContractEdit=_initCat==='terminated-contract';
     extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Termination Type</label><br>
       <select id="hev-termcat" onchange="_updateHevReasons()" style="${_selStyle}">${_termCatOpts}</select></div>
-      <div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
-      <select id="hev-reason" style="${_selStyle}">${_termReasonOpts}</select></div>`;
+      <div id="hev-reason-wrap" style="margin-top:8px;${isContractEdit?'display:none':''}"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
+      <select id="hev-reason" style="${_selStyle}">${_termReasonOpts}</select></div>
+      <div id="hev-contract-mech-wrap" style="margin-top:8px;${isContractEdit?'':'display:none'}"><label style="font-size:12px;color:var(--text2)">Contract End Mechanism</label><br>
+      <select id="hev-contract-mech" style="${_selStyle}">${['CDD Trial Period Not Passed','CDI Trial Period Not Passed','End of CDD','CDD Not Renewed'].map(r=>`<option${ev.contractMechanism===r?' selected':''}>${r}</option>`).join('')}</select></div>
+      <div id="hev-contract-why-wrap" style="margin-top:8px;${isContractEdit?'':'display:none'}"><label style="font-size:12px;color:var(--text2)">Underlying Reason</label><br>
+      <select id="hev-contract-why" style="${_selStyle}">${['Performance','Behavioural Issues','Other'].map(r=>`<option${ev.contractUnderlyingReason===r?' selected':''}>${r}</option>`).join('')}</select></div>`;
   } else if(ev.type==='resigned'){
     const _resignOpts=['Better Opportunity','Salary','Personal Issues','Health issues','Mariage','Other'].map(r=>`<option${ev.reason===r?' selected':''}>${r}</option>`).join('');
     extraFields=`<div style="margin-top:8px"><label style="font-size:12px;color:var(--text2)">Reason</label><br>
@@ -2090,9 +2141,17 @@ async function saveHistEventEdit(displayIdx){
   } else if(ev.type==='terminated'){
     const hevTermCat=document.getElementById('hev-termcat');
     const hevTermReason=document.getElementById('hev-reason');
+    const hevMech=document.getElementById('hev-contract-mech');
+    const hevWhy=document.getElementById('hev-contract-why');
     if(hevTermCat) updatedEv.terminationCategory=hevTermCat.value;
-    if(hevTermReason&&hevTermReason.value) updatedEv.reason=hevTermReason.value;
-    if(updatedEv.terminationCategory) upd_termcat=updatedEv.terminationCategory; // forward for Firebase sync
+    const isContractSave=hevTermCat&&hevTermCat.value==='terminated-contract';
+    if(isContractSave){
+      if(hevMech&&hevMech.value) updatedEv.contractMechanism=hevMech.value;
+      if(hevWhy&&hevWhy.value) updatedEv.contractUnderlyingReason=hevWhy.value;
+      updatedEv.reason=updatedEv.contractMechanism+(updatedEv.contractUnderlyingReason&&updatedEv.contractUnderlyingReason!=='Other'?` (${updatedEv.contractUnderlyingReason})`:'');
+    } else if(hevTermReason&&hevTermReason.value){
+      updatedEv.reason=hevTermReason.value;
+    }
   } else if(ev.type==='resigned'){
     const hevResignReason=document.getElementById('hev-resign-reason');
     if(hevResignReason&&hevResignReason.value) updatedEv.reason=hevResignReason.value;
