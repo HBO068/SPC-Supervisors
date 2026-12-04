@@ -2065,14 +2065,22 @@ async function saveHistEventEdit(displayIdx){
   // Strip any internal metadata keys from every entry before saving
   const cleanHistory=rawHistory.map(h=>{const c={...h};delete c._rawIdx;delete c._virtual;return c;});
 
-  // Build the update payload
+  // Build the update payload — history is ALWAYS the source of truth
   const upd={history:cleanHistory};
-  // If hired event: also update p.hireDate if checkbox checked
+  // Sync p.hireDate if hired event checkbox checked
   if(ev.type==='hired'){
     const syncHire=(document.getElementById('hev-updatehire')||{}).checked;
     if(syncHire) upd.hireDate=newDate;
   }
-  // If promoted event: check if this is the last promotion — if so, sync p.position and status
+  // For ANY exit event (terminated/resigned) — always sync p.status and exitDate to Firebase
+  if(updatedEv.type==='terminated'||updatedEv.type==='resigned'){
+    upd.status=updatedEv.type;
+    upd.exitDate=updatedEv.date;
+    upd.exitYear=parseInt((updatedEv.date||'').split('-')[0])||new Date().getFullYear();
+    if(updatedEv.reason) upd.exitReason=updatedEv.reason;
+    if(updatedEv.notes) upd.exitNotes=updatedEv.notes;
+  }
+  // For promoted event: sync p.position and status from last promotion
   if(ev.type==='promoted'){
     const sortedPromotions=cleanHistory.filter(e=>e.type==='promoted').sort((a,b)=>(a.date||'').localeCompare(b.date||''));
     const lastPromo=sortedPromotions[sortedPromotions.length-1];
@@ -5348,11 +5356,22 @@ renderPlanners=function(){
     if(_psort==='position'){const ia=_PORD.indexOf(a.position),ib=_PORD.indexOf(b.position),ra=ia===-1?99:ia,rb=ib===-1?99:ib;if(ra!==rb)return ra-rb;return((a.firstName||'')+' '+(a.lastName||'')).toLowerCase().localeCompare(((b.firstName||'')+' '+(b.lastName||'')).toLowerCase());}
     return 0;
   });
-  // computedStatus: single truth for display and button logic
-  // - terminated / resigned → always from Firebase
-  // - finalOutsideSPC → 'other' (Transferred Out), overrides raw 'active'
-  // - everything else → raw Firebase status
-  const computedStatus=p=>{const r=p.status||'active';if(r==='terminated'||r==='resigned')return r;if(finalOutsideSPC(p))return 'other';return r;};
+  // computedStatus: history is the single source of truth
+  // Check last career event in history — if terminated/resigned, that overrides p.status
+  // This catches cases where status was not synced to Firebase (e.g. edited via history form)
+  const lastCareerEvent=p=>{
+    const h=(Array.isArray(p.history)?p.history:[]).filter(e=>e&&e.type&&!e.contractEventType);
+    if(!h.length) return null;
+    return h.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''))[h.length-1];
+  };
+  const computedStatus=p=>{
+    const r=p.status||'active';
+    if(r==='terminated'||r==='resigned') return r;
+    const last=lastCareerEvent(p);
+    if(last&&(last.type==='terminated'||last.type==='resigned')) return last.type;
+    if(finalOutsideSPC(p)) return 'other';
+    return r;
+  };
   tbody.innerHTML=list.length?list.map(p=>{const pst=computedStatus(p),miss=finalMissing(p),hi=finalHistoryIncomplete(p),id=p._id;return `<tr data-id="${id}"><td style="font-family:monospace;font-weight:700">${p.payrollId||'—'}</td><td><span class="uid-badge ${p.uid?'':'uid-missing'}">${p.uid||'MISSING'}</span></td><td style="font-weight:600">${p.firstName||''} ${p.lastName||''}<div class="miss-badges">${miss.map(x=>`<span class="miss-badge">Missing ${x}</span>`).join('')}${hi?'<span class="miss-badge hist-badge">History incomplete</span>':''}</div></td><td>${posBadge(p.position)}</td><td style="font-size:11px;color:var(--text2)">${p.contractType||'—'}</td><td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td><td style="font-size:11px;color:var(--text2)">${fmtSeniority(p.hireDate,p.exitDate)}</td><td>${statusPill(pst)}</td><td><div class="migration-actions"><button class="btn sm" onclick="finalEditById('${id}')">Edit</button>${p.uid&&pst==='active'?`<button class="btn sm promote" onclick="openPromote('${p.uid}')">⬆ History / Position</button>`:''}${p.uid&&pst==='active'?`<button class="btn sm danger" onclick="openExit('${p.uid}')">Exit</button>`:''}<button class="btn sm navy" onclick="finalHistoryById('${id}')">📋</button></div></td></tr>`}).join(''):`<tr><td colspan="9" style="text-align:center;padding:40px;color:var(--text3)">No employees found for this filter</td></tr>`;
 }
 // Database reconciliation — aligns Firebase status/position with career history.
