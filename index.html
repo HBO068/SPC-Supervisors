@@ -786,16 +786,32 @@ tbody tr:hover td{background:var(--bg3)}
       <div class="page" id="page-leaves">
         <div class="page-hdr">
           <h2>Leave Tracker</h2>
-          <select id="lv-year" onchange="renderLeaves()" style="width:80px">
-            <option>2024</option><option>2025</option><option selected>2026</option>
-          </select>
-          <input type="text" id="lv-search" placeholder="Search…" oninput="renderLeaves()" style="width:150px">
+          <div class="filter-bar">
+            <select id="lv-year" onchange="renderLeaves()">
+              <option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option selected>2026</option>
+            </select>
+            <select id="lv-status" onchange="renderLeaves()">
+              <option value="all">All Employees</option>
+              <option value="active">Active</option>
+              <option value="resigned">Resigned</option>
+              <option value="terminated">Terminated</option>
+            </select>
+            <input type="text" id="lv-search" placeholder="Search…" oninput="renderLeaves()" style="width:160px">
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--text3);margin:0 0 10px 2px">
+          Showing employees active during the selected year. Balance is cumulative across all years.
+          <strong>2-year rule:</strong> only accruals from the last 2 calendar years count toward the balance.
         </div>
         <div class="tbl-wrap">
           <table>
             <thead><tr>
-              <th>Name</th><th>UID</th><th>Position</th><th>Hire Date</th>
-              <th>Entitlement</th><th>YTD Accrued</th><th>Taken (CAL/EL)</th><th>Balance</th>
+              <th>Name</th><th>UID</th><th>Position</th><th>Hire Date</th><th>Status</th>
+              <th title="Annual entitlement for selected year">Entitlement</th>
+              <th title="Cumulative balance carried from previous years (after 2-year rule)">Prev Balance</th>
+              <th title="Accrued during selected year">YTD Accrued</th>
+              <th title="CAL + EL days taken in selected year">Taken</th>
+              <th title="Cumulative balance = Prev + YTD Accrued - Taken (2-year rule applied)">Balance</th>
             </tr></thead>
             <tbody id="lv-tbody"></tbody>
           </table>
@@ -978,7 +994,7 @@ tbody tr:hover td{background:var(--bg3)}
           <!-- Public Holidays -->
           <div class="settings-card">
             <h3>🕌 Public Holidays — <span id="ph-year-label">2026</span></h3>
-            <p style="font-size:11px;color:var(--text3);margin-bottom:14px">Fixed Moroccan public holidays (click to toggle). Muslim dates must be added manually each year.</p>
+            <p style="font-size:11px;color:var(--text3);margin-bottom:14px">Fixed Moroccan public holidays (click to toggle). Islamic holidays (Eid, etc.) must be added manually each year.</p>
             <div class="ph-preset-grid" id="ph-presets"></div>
             <div style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.1em;margin:12px 0 8px">Add Custom / Muslim Holiday</div>
             <div style="display:flex;gap:8px;margin-bottom:14px;align-items:flex-end;flex-wrap:wrap">
@@ -1443,8 +1459,8 @@ function fmtDate(d){
   else if(typeof d==='string') iso=d.slice(0,10);
   else { iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
   const [y,m,day]=iso.split('-').map(Number);
-  const MONTHS_FR=['jan.','fév.','mar.','avr.','mai','jun.','jul.','aoû.','sep.','oct.','nov.','déc.'];
-  return `${String(day).padStart(2,'0')} ${MONTHS_FR[m-1]} ${y}`;
+  const MONTHS_EN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  return `${String(day).padStart(2,'0')} ${MONTHS_EN[m-1]} ${y}`;
 }
 function calendarDate(v){if(!v)return '';if(typeof v==='string')return v.slice(0,10);const d=v.toDate?v.toDate():v;return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}function todayCalendarDate(){return calendarDate(new Date());}function dateKey(d){return calendarDate(d);}
 function seniorityYears(hireDate){
@@ -1465,32 +1481,64 @@ function fmtSeniority(hireDate, exitDate){
   const mPart = mos===1 ? '1 Month' : mos+' Months';
   return yPart+' &amp; '+mPart;
 }
+// ── LEAVE CALCULATION ENGINE ──
+// Rate: 1.75 days/month for <5 yrs seniority, 22.5/12 ≈ 1.875 days/month for 5+ yrs
+// Seniority is calculated relative to the year being computed (not today)
+// 2-year window rule: on any date, only accruals from the last 2 calendar years count
+//   e.g. viewing Dec 31 2026 → only Jan 2025–Dec 2026 accruals count; 2024 and older expire
+
 function leaveRate(sen){ return sen>=5 ? (22.5/12) : 1.75; }
-function calcYTDGiven(p, year){
+
+// Seniority in full years as of a given reference date
+function seniorityYearsAt(hireDate, refDate){
+  if(!hireDate) return 0;
+  let h = hireDate;
+  if(h && h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T') ? h : h+'T00:00:00');
+  const ref = refDate instanceof Date ? refDate : new Date(refDate);
+  let yrs = ref.getFullYear() - h.getFullYear();
+  if(ref.getMonth() < h.getMonth() || (ref.getMonth()===h.getMonth() && ref.getDate() < h.getDate())) yrs--;
+  return Math.max(0, yrs);
+}
+
+// Accrue days for a single calendar year (year = integer)
+// Returns days accrued in that year only (considering hire date and exit date)
+function calcAccruedInYear(p, year){
   const y = parseInt(year);
   const today = new Date();
+  // End of accrual: for current year use today, for past years use Dec 31
   const endDate = today.getFullYear()===y ? today : new Date(y,11,31);
   let h = p.hireDate;
   if(!h) return 0;
-  if(h.toDate) h = h.toDate(); else h = new Date(h+'T00:00:00');
+  if(h && h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T') ? h : h+'T00:00:00');
   const startOfYear = new Date(y,0,1);
-  const effectiveStart = h > startOfYear ? h : startOfYear;
-  if(effectiveStart > endDate) return 0;
-  const sen = seniorityYears(p.hireDate);
-  const rate = leaveRate(sen);
+  let effectiveStart = h > startOfYear ? h : startOfYear;
+  // If employee exited before this year started, no accrual
+  const exitD = p.exitDate ? (p.exitDate.toDate ? p.exitDate.toDate() : new Date((p.exitDate+'').includes('T')?p.exitDate:p.exitDate+'T00:00:00')) : null;
+  if(exitD && exitD < startOfYear) return 0;
+  // Cap end at exit date if exited mid-year
+  const effectiveEnd = (exitD && exitD < endDate) ? exitD : endDate;
+  if(effectiveStart > effectiveEnd) return 0;
   let total = 0;
   let cursor = new Date(effectiveStart);
+  // Partial first month
   const daysInMonth = new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate();
   const daysLeft = daysInMonth - cursor.getDate() + 1;
-  total += rate*(daysLeft/30);
-  cursor = new Date(cursor.getFullYear(),cursor.getMonth()+1,1);
-  while(cursor<=endDate && cursor.getFullYear()===y){
-    const eom = new Date(cursor.getFullYear(),cursor.getMonth()+1,0);
-    if(eom<=endDate) total += rate;
-    cursor = new Date(cursor.getFullYear(),cursor.getMonth()+1,1);
+  const sen0 = seniorityYearsAt(p.hireDate, cursor);
+  total += leaveRate(sen0) * (daysLeft/daysInMonth);
+  cursor = new Date(cursor.getFullYear(), cursor.getMonth()+1, 1);
+  // Full months
+  while(cursor <= effectiveEnd && cursor.getFullYear()===y){
+    const eom = new Date(cursor.getFullYear(), cursor.getMonth()+1, 0);
+    if(eom <= effectiveEnd){
+      const sen = seniorityYearsAt(p.hireDate, cursor);
+      total += leaveRate(sen);
+    }
+    cursor = new Date(cursor.getFullYear(), cursor.getMonth()+1, 1);
   }
   return Math.round(total*100)/100;
 }
+
+// Days taken (CAL or EL) in a given year
 function calcTaken(uid, year){
   const y = parseInt(year);
   const sh = SHIFTS[uid]||{};
@@ -1499,6 +1547,84 @@ function calcTaken(uid, year){
     if(d.startsWith(y+'') && (v==='CAL'||v==='EL')) n++;
   }
   return n;
+}
+
+// Annual entitlement label for selected year (based on seniority at start of that year)
+function entitlementForYear(p, year){
+  const sen = seniorityYearsAt(p.hireDate, new Date(parseInt(year), 0, 1));
+  return sen >= 5 ? 22.5 : 21;
+}
+
+// MAIN: cumulative leave calculation up to end of selectedYear
+// Returns { prevBalance, ytdAccrued, taken, balance, expired }
+// 2-year window: at end of selectedYear, only accruals from (selectedYear-1) and selectedYear count
+function calcLeaveForYear(p, selectedYear){
+  const selY = parseInt(selectedYear);
+  const today = new Date();
+  const refYear = today.getFullYear()===selY ? selY : selY;
+
+  // Build year-by-year ledger from hire year (min 2021) up to selY
+  let h = p.hireDate;
+  if(!h) return {prevBalance:0, ytdAccrued:0, taken:0, balance:0, expired:0};
+  if(h && h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T') ? h : h+'T00:00:00');
+  const startYear = Math.max(2021, h.getFullYear());
+
+  // Per-year accrual tracking: {year: accruedDays}
+  const accrualByYear = {};
+  for(let y = startYear; y <= selY; y++){
+    accrualByYear[y] = calcAccruedInYear(p, y);
+  }
+
+  // 2-year window: at the reference point (end of selY or today if selY is current),
+  // only the last 2 calendar years' accruals are valid
+  // Accruals from selY-2 and older are expired/forfeited
+  const windowStart = selY - 1; // oldest valid year is selY-1
+
+  // Total accrued in window (selY-1 and selY)
+  let accrued2yr = 0;
+  for(let y = windowStart; y <= selY; y++){
+    accrued2yr += (accrualByYear[y]||0);
+  }
+
+  // Total taken across ALL years (cumulative, since expired days were already "used" or lost)
+  // But we only count taken days within the 2-year window for the balance
+  let takenWindow = 0;
+  for(let y = windowStart; y <= selY; y++){
+    takenWindow += calcTaken(p.uid, y);
+  }
+
+  // YTD accrued = just the selected year
+  const ytdAccrued = accrualByYear[selY]||0;
+
+  // Prev balance = what remained at end of (selY-1) after 2-year rule
+  // = accruals from (selY-2) and (selY-1) minus taken in those same years, floored at 0
+  let prevAccrued = accrualByYear[windowStart]||0;
+  let prevTaken = calcTaken(p.uid, windowStart);
+  const prevBalance = Math.max(0, prevAccrued - prevTaken);
+
+  // Current balance = prevBalance + ytdAccrued - taken this year
+  const takenThisYear = calcTaken(p.uid, selY);
+  const balance = Math.max(0, prevBalance + ytdAccrued - takenThisYear);
+
+  // Expired = everything older than 2 years (informational)
+  let expired = 0;
+  for(let y = startYear; y < windowStart; y++){
+    expired += (accrualByYear[y]||0);
+  }
+
+  return { prevBalance, ytdAccrued, taken: takenThisYear, balance, expired };
+}
+
+// Is an employee active during a given year?
+function wasActiveInYear(p, year){
+  const y = parseInt(year);
+  let h = p.hireDate;
+  if(!h) return false;
+  if(h && h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T') ? h : h+'T00:00:00');
+  if(h > new Date(y,11,31)) return false; // hired after the year ended
+  const exitD = p.exitDate ? (p.exitDate.toDate ? p.exitDate.toDate() : new Date((p.exitDate+'').includes('T')?p.exitDate:p.exitDate+'T00:00:00')) : null;
+  if(exitD && exitD < new Date(y,0,1)) return false; // exited before year started
+  return true;
 }
 function posBadge(pos){
   const m={'Planning Manager':'pos-pm','Planning Supervisor':'pos-sup','Planning Capabilities Lead':'pos-pcl','Operations Planner':'pos-pln','Head of COE':'pos-hcoe','Head of SPC':'pos-hcoe','Data Analyst':'pos-da'};
@@ -2416,7 +2542,7 @@ function renderRoster(){
   if(phEntries.length){
     phBar.style.display='flex';
     phBar.innerHTML='<span style="font-weight:700;margin-right:4px">Holidays:</span>'+
-      phEntries.map(([d,n])=>`<span class="ph-tag">${n} · ${new Date(d+'T00:00:00').toLocaleDateString('fr-MA',{day:'2-digit',month:'short'})}</span>`).join('');
+      phEntries.map(([d,n])=>{const _pd=new Date(d+'T00:00:00');const _MSEN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return `<span class="ph-tag">${n} · ${String(_pd.getDate()).padStart(2,'0')} ${_MSEN[_pd.getMonth()]}</span>`;}).join('');
   } else { phBar.style.display='none'; }
 
   // Table build
@@ -2659,15 +2785,15 @@ async function changeWorkingYear(y){
 
 const FIXED_PH_BASE=[
   ['01-01',"New Year's Day"],
-  ['01-11',"Manifeste de l'Indépendance"],
-  ['03-03',"Fête du Trône"],
-  ['05-01',"Fête du Travail"],
-  ['07-30',"Fête du Trône 2"],
-  ['08-14',"Oued Eddahab"],
-  ['08-20',"Révolution du Roi"],
-  ['08-21',"Fête de la Jeunesse"],
-  ['11-06',"Marche Verte"],
-  ['11-18',"Fête de l'Indépendance"],
+  ['01-11',"Independence Manifesto Day"],
+  ['03-03',"National Reconciliation Day"],
+  ['05-01',"Labour Day"],
+  ['07-30',"Throne Day"],
+  ['08-14',"Oued Ed-Dahab Day"],
+  ['08-20',"Revolution of the King and People"],
+  ['08-21',"Youth Day"],
+  ['11-06',"Green March Day"],
+  ['11-18',"Independence Day"],
 ];
 
 function renderSettingsHolidays(){
@@ -2691,7 +2817,7 @@ function renderSettingsHolidays(){
   document.getElementById('ph-list').innerHTML=entries.map(([d,n])=>{
     const dt=new Date(d+'T00:00:00');
     return `<div class="ph-list-item">
-      <div class="ph-date">${dt.toLocaleDateString('fr-MA',{day:'2-digit',month:'short',year:'numeric'})}</div>
+      <div class="ph-date">${(()=>{const _MSEN=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];return `${String(dt.getDate()).padStart(2,'0')} ${_MSEN[dt.getMonth()]} ${dt.getFullYear()}`;})()}</div>
       <div class="ph-name">${n}</div>
       <button class="btn sm danger" onclick="removePH('${d}')">Remove</button>
     </div>`;
@@ -2723,25 +2849,51 @@ async function removePH(ds){
 // LEAVES
 // ══════════════════════════════════════
 function renderLeaves(){
-  const y=document.getElementById('lv-year').value||'2026';
-  const q=(document.getElementById('lv-search').value||'').toLowerCase();
-  const tbody=document.getElementById('lv-tbody');
-  const list=PLANNERS.filter(p=>_derivedExitStatus(p)==='active' && p.position!=='Head of COE' && p.position!=='Head of SPC')
-    .filter(p=>!q||((p.firstName||'')+(p.lastName||'')).toLowerCase().includes(q));
-  tbody.innerHTML=list.map(p=>{
-    const ytd=calcYTDGiven(p,y);
-    const taken=calcTaken(p.uid,y);
-    const bal=Math.max(0,ytd-taken+(p.carryOver||0));
-    const entit=seniorityYears(p.hireDate)>=5?22.5:21;
+  const y = document.getElementById('lv-year').value||'2026';
+  const q = (document.getElementById('lv-search').value||'').toLowerCase();
+  const stFilter = (document.getElementById('lv-status')||{}).value||'all';
+  const tbody = document.getElementById('lv-tbody');
+
+  // Show all employees who were active during the selected year
+  let list = PLANNERS.filter(p => wasActiveInYear(p, y));
+
+  // Status filter
+  if(stFilter !== 'all'){
+    list = list.filter(p => _derivedExitStatus(p) === stFilter);
+  }
+
+  // Search
+  if(q) list = list.filter(p => ((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
+
+  // Sort: active first, then by name
+  list.sort((a,b)=>{
+    const sa = _derivedExitStatus(a)==='active'?0:1;
+    const sb = _derivedExitStatus(b)==='active'?0:1;
+    if(sa!==sb) return sa-sb;
+    return ((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||''));
+  });
+
+  if(!list.length){
+    tbody.innerHTML=`<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:24px">No employees found for the selected year / filter.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = list.map(p=>{
+    const st = _derivedExitStatus(p);
+    const entit = entitlementForYear(p, y);
+    const lv = calcLeaveForYear(p, y);
+    const balColor = lv.balance<=0 ? 'var(--red)' : lv.balance<3 ? 'var(--amber)' : 'var(--accent)';
     return `<tr>
       <td style="font-weight:600">${p.firstName||''} ${p.lastName||''}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
       <td>${posBadge(p.position)}</td>
       <td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td>
-      <td>${entit}d/yr</td>
-      <td>${ytd.toFixed(2)}d</td>
-      <td>${taken}d</td>
-      <td style="font-weight:700;color:${bal<3?'var(--red)':bal<7?'var(--amber)':'var(--accent)'}">${bal.toFixed(2)}d</td>
+      <td>${statusPill(st)}</td>
+      <td style="color:var(--text2)">${entit}d/yr</td>
+      <td style="color:var(--text2)">${lv.prevBalance.toFixed(2)}d</td>
+      <td style="color:var(--text2)">${lv.ytdAccrued.toFixed(2)}d</td>
+      <td style="color:var(--text2)">${lv.taken}d</td>
+      <td style="font-weight:700;color:${balColor}">${lv.balance.toFixed(2)}d${lv.expired>0?` <span style="font-size:10px;color:var(--red);font-weight:400">(${lv.expired.toFixed(1)}d expired)</span>`:''}</td>
     </tr>`;
   }).join('');
 }
