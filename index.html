@@ -991,6 +991,7 @@ tbody tr:hover td{background:var(--bg3)}
               <option value="sl">SL — No Decision</option>
               <option value="off">OFF Cycle Violations</option>
               <option value="cp">CP Balance Negative</option>
+              <option value="offdeficit">OFF Balance Deficit</option>
             </select>
             <input type="text" id="alerts-search" placeholder="Search employee…" oninput="renderAlerts()" style="width:160px">
             <button class="btn sm" onclick="renderAlerts()">↻ Refresh</button>
@@ -5813,33 +5814,22 @@ function renderCPBalance(){
   const rows=list.map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let cEarned=0, cpTaken=0;
-    // OFF balance: count work-streak sequences to find expected OFFs vs actual OFFs
-    let offBalance=0;
-    let workStreak=0;
+    // OFF balance: total work days → expected OFFs (ratio 1:1 in 3-on-1-off pattern = 1 OFF per 3 work)
+    // Pattern: for every 3 work days, 1 OFF is due. offBalance = actual OFFs − expected OFFs
     const yearDates=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
-    for(let i=0;i<yearDates.length;i++){
-      const dk=yearDates[i]; const code=sh[dk]||'';
+    let totalWork=0, totalOff=0;
+    for(const dk of yearDates){
+      const code=sh[dk]||'';
       const base=code.split('/')[0];
       const mods=code.split('/').slice(1);
       if(mods.includes('C')) cEarned++;
       if(base==='CP') cpTaken++;
-      if(workCodes.includes(base)){
-        workStreak++;
-      } else if(base==='OFF'||base==='Off'){
-        if(workStreak>0){
-          const expectedOff=workStreak<=3?1:workStreak<=6?2:3;
-          // Count consecutive OFFs
-          let offCount=1;
-          while(i+offCount<yearDates.length&&(sh[yearDates[i+offCount]]||'').split('/')[0]==='OFF') offCount++;
-          offBalance+=(offCount-expectedOff); // positive=extra OFFs given, negative=owes work
-          workStreak=0; i+=offCount-1;
-        }
-      } else if(['CAL','EL','PAL','PH','ML','DL','SGL','BL','SL'].includes(base)){
-        // leave doesn't break work streak
-      } else {
-        workStreak=0;
-      }
+      if(workCodes.includes(base)) totalWork++;
+      else if(base==='OFF'||base==='Off') totalOff++;
     }
+    // Expected OFFs based on the cycle: 3 work → 1 OFF (ratio 1/3)
+    const expectedOff=Math.round(totalWork/3);
+    const offBalance=totalOff-expectedOff; // positive = got more OFFs than expected, negative = short
     // Opening balance = field on planner profile (openingBalance), or 0
     const opening=parseFloat(p.openingBalance||0);
     const balance=opening+cEarned-cpTaken;
@@ -5949,6 +5939,36 @@ function renderAlerts(){
       }
     }
 
+    // ── OFF balance deficit ──
+    if(typeFilter==='all'||typeFilter==='offdeficit'){
+      const yearDates2=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
+      let totalWork2=0,totalOff2=0;
+      for(const dk of yearDates2){
+        const base=(sh[dk]||'').split('/')[0];
+        if(workCodes.includes(base)) totalWork2++;
+        else if(base==='OFF'||base==='Off') totalOff2++;
+      }
+      const expectedOff2=Math.round(totalWork2/3);
+      const offBal=totalOff2-expectedOff2;
+      if(offBal<0){
+        allAlerts.push({
+          type:'offdeficit', severity:'warn',
+          uid:p.uid, name,
+          title:`OFF deficit: ${offBal} day(s) short`,
+          detail:`Worked ${totalWork2} day(s) → expected ${expectedOff2} OFF(s), got ${totalOff2} — employee owes ${Math.abs(offBal)} work day(s)`,
+          action:`<button class="btn sm" onclick="showPage('cpbalance');renderCPBalance()">View CP Tab</button>`
+        });
+      } else if(offBal>0){
+        allAlerts.push({
+          type:'offdeficit', severity:'info',
+          uid:p.uid, name,
+          title:`OFF surplus: +${offBal} extra OFF(s) given`,
+          detail:`Worked ${totalWork2} day(s) → expected ${expectedOff2} OFF(s), got ${totalOff2} — company owes ${offBal} OFF(s)`,
+          action:`<button class="btn sm" onclick="showPage('cpbalance');renderCPBalance()">View CP Tab</button>`
+        });
+      }
+    }
+
     // ── CP negative balance ──
     if(typeFilter==='all'||typeFilter==='cp'){
       let cEarned=0, cpTaken=0;
@@ -5979,12 +5999,14 @@ function renderAlerts(){
   const slCount=allAlerts.filter(a=>a.type==='sl').length;
   const offCount=allAlerts.filter(a=>a.type==='off').length;
   const cpCount=allAlerts.filter(a=>a.type==='cp').length;
+  const offDefCount=allAlerts.filter(a=>a.type==='offdeficit').length;
   if(summaryBar) summaryBar.innerHTML=allAlerts.length===0
     ?`<span style="color:#166534;font-weight:600">✓ No alerts for ${year}</span>`
     :`<strong style="color:#C8303A">${allAlerts.length} alert(s)</strong> in ${year} &nbsp;·&nbsp; `+
      (slCount?`<span style="color:#92400E">⚠ ${slCount} SL without decision</span> &nbsp;·&nbsp; `:'')+
      (offCount?`<span style="color:#C8303A">✗ ${offCount} OFF violations</span> &nbsp;·&nbsp; `:'')+
-     (cpCount?`<span style="color:#C8303A">✗ ${cpCount} CP deficit</span>`:'');
+     (cpCount?`<span style="color:#C8303A">✗ ${cpCount} CP deficit</span> &nbsp;·&nbsp; `:'')+
+     (offDefCount?`<span style="color:#92400E">● ${offDefCount} OFF imbalance</span>`:'');
 
   if(!allAlerts.length){
     body.innerHTML=`<div style="text-align:center;padding:48px 20px;color:var(--text3)">
@@ -6002,7 +6024,7 @@ function renderAlerts(){
     byEmp[a.uid].items.push(a);
   });
 
-  const typeColors={sl:{bg:'#FEF3C7',border:'#F59E0B',icon:'⚠',label:'SL Decision'},off:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'OFF Cycle'},cp:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'CP Deficit'}};
+  const typeColors={sl:{bg:'#FEF3C7',border:'#F59E0B',icon:'⚠',label:'SL Decision'},off:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'OFF Cycle'},cp:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'CP Deficit'},offdeficit:{bg:'#FFF7ED',border:'#F97316',icon:'▲',label:'OFF Imbalance'}};
 
   body.innerHTML=Object.values(byEmp).map(emp=>`
     <div style="margin-bottom:14px;border:1px solid var(--border);border-radius:10px;overflow:hidden">
