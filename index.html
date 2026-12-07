@@ -960,7 +960,7 @@ tbody tr:hover td{background:var(--bg3)}
           </div>
         </div>
         <div style="font-size:11px;color:var(--text3);padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0">
-          <strong>/C</strong> = compensatory days earned by working extra (each /C modifier = +1 day) · <strong>CP Taken</strong> = compensatory days used · <strong>Balance</strong> = Opening + Earned − Taken · Balance carries forward each year.
+          <strong>/C</strong> = compensatory days earned by working extra (each /C modifier = +1 day) · <strong>CP Taken</strong> = compensatory days used · <strong>Balance</strong> = Opening + Earned − Taken · <strong>OFF Balance</strong>: <span style="color:#166534;font-weight:600">+N</span> = company owes employee N OFF(s) · <span style="color:#C8303A;font-weight:600">−N</span> = employee owes N work day(s)
         </div>
         <div class="tbl-wrap">
           <table id="cp-table">
@@ -972,6 +972,7 @@ tbody tr:hover td{background:var(--bg3)}
               <th style="text-align:center" title="Number of /C shifts in selected year">/C Earned</th>
               <th style="text-align:center" title="CP shifts taken in selected year">CP Taken</th>
               <th style="text-align:center;font-weight:700" title="Opening + Earned − Taken">Balance</th>
+              <th style="text-align:center" title="OFF days balance: negative = employee owes work days, positive = company owes employee an OFF day">OFF Balance</th>
               <th style="width:52px"></th>
             </tr></thead>
             <tbody id="cp-tbody"></tbody>
@@ -5799,23 +5800,56 @@ function renderCPBalance(){
 
   let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC');
   if(stFilter==='active') list=list.filter(p=>(p.status||'active')==='active');
+  // Filter by hire date — don't show employee in years before they were hired
+  list=list.filter(p=>{
+    if(!p.hireDate) return true;
+    const hireYear=parseInt((p.hireDate||'').substring(0,4));
+    return hireYear<=year;
+  });
   if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
   list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
 
+  const workCodes=['M','A','N','ADM'];
   const rows=list.map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let cEarned=0, cpTaken=0;
-    for(const [dk,code] of Object.entries(sh)){
-      if(!dk.startsWith(year+'-')) continue;
+    // OFF balance: count work-streak sequences to find expected OFFs vs actual OFFs
+    let offBalance=0;
+    let workStreak=0;
+    const yearDates=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
+    for(let i=0;i<yearDates.length;i++){
+      const dk=yearDates[i]; const code=sh[dk]||'';
+      const base=code.split('/')[0];
       const mods=code.split('/').slice(1);
       if(mods.includes('C')) cEarned++;
-      if(code.split('/')[0]==='CP') cpTaken++;
+      if(base==='CP') cpTaken++;
+      if(workCodes.includes(base)){
+        workStreak++;
+      } else if(base==='OFF'||base==='Off'){
+        if(workStreak>0){
+          const expectedOff=workStreak<=3?1:workStreak<=6?2:3;
+          // Count consecutive OFFs
+          let offCount=1;
+          while(i+offCount<yearDates.length&&(sh[yearDates[i+offCount]]||'').split('/')[0]==='OFF') offCount++;
+          offBalance+=(offCount-expectedOff); // positive=extra OFFs given, negative=owes work
+          workStreak=0; i+=offCount-1;
+        }
+      } else if(['CAL','EL','PAL','PH','ML','DL','SGL','BL','SL'].includes(base)){
+        // leave doesn't break work streak
+      } else {
+        workStreak=0;
+      }
     }
     // Opening balance = field on planner profile (openingBalance), or 0
     const opening=parseFloat(p.openingBalance||0);
     const balance=opening+cEarned-cpTaken;
     const balColor=balance<0?'#C8303A':balance===0?'var(--text2)':'#166534';
     const name=(p.firstName||'')+' '+(p.lastName||'');
+    // OFF balance display: positive = company owes employee OFF, negative = employee owes work day
+    let offBalDisplay,offBalColor,offBalTitle;
+    if(offBalance===0){offBalDisplay='—';offBalColor='var(--text3)';offBalTitle='Balanced';}
+    else if(offBalance>0){offBalDisplay=`+${offBalance}`;offBalColor='#166534';offBalTitle=`${offBalance} extra OFF(s) given — company owes`;}
+    else{offBalDisplay=`${offBalance}`;offBalColor='#C8303A';offBalTitle=`${Math.abs(offBalance)} OFF(s) short — employee owes work day(s)`;}
     return `<tr>
       <td style="font-weight:600">${name}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
@@ -5824,12 +5858,13 @@ function renderCPBalance(){
       <td style="text-align:center;color:#166534;font-weight:600">${cEarned>0?'+'+cEarned:'—'}</td>
       <td style="text-align:center;color:${cpTaken>0?'#C8303A':'var(--text2)'}">${cpTaken>0?'-'+cpTaken:'—'}</td>
       <td style="text-align:center;font-weight:700;font-size:13px;color:${balColor}">${balance>0?'+':''}${balance}</td>
+      <td style="text-align:center;font-weight:700;font-size:13px;color:${offBalColor}" title="${offBalTitle}">${offBalDisplay}</td>
       <td style="text-align:center;padding:2px 4px">
         ${balance<0?`<span style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px">⚠ Deficit</span>`:''}
       </td>
     </tr>`;
   });
-  tbody.innerHTML=rows.join('')||`<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
+  tbody.innerHTML=rows.join('')||`<tr><td colspan="9" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
 }
 
 // ALERTS
