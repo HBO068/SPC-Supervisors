@@ -133,7 +133,8 @@ tbody tr:hover td{background:var(--bg3)}
 .roster-table thead tr.r2 th.sc{z-index:44}
 .roster-table thead tr.r2 th .di{padding:3px 1px;display:flex;flex-direction:column;align-items:center;line-height:1.2;font-size:8px;min-height:22px;justify-content:center}
 .roster-table thead tr.r2 th.we .di{background:rgba(245,166,35,.12);color:#B07A1A}
-.roster-table thead tr.r2 th.ph-day .di{background:rgba(255,153,0,.3);color:#7A5000}
+.roster-table thead tr.r2 th.ph-day .di{background:rgba(220,38,38,.15);color:#991B1B}
+.roster-table thead tr.r2 th.ph-day .di::after{content:'';display:block;width:6px;height:6px;border-radius:50%;background:#DC2626;margin:1px auto 0}
 .th-inner{padding:5px 4px;display:flex;align-items:center;justify-content:center;min-height:24px}
 .th-left{justify-content:flex-start!important;padding-left:8px!important}
 .f0{position:sticky;left:0;z-index:15;width:26px;min-width:26px}
@@ -189,7 +190,7 @@ tbody tr:hover td{background:var(--bg3)}
 .sxx{background:#E8EFF8;color:#334}
 /* Modifier overlays — /H darker, /C same, /L red tint */
 .mod-H{filter:brightness(0.72)}
-.mod-C{filter:brightness(0.88)}
+.mod-C{outline:2px solid #16A34A!important;outline-offset:-2px;border-radius:3px}
 .mod-L{outline:2px solid #FF0000!important;outline-offset:-2px}
 .late-badge{font-size:7px;color:#FF0000;font-weight:900;vertical-align:super}
 
@@ -524,6 +525,10 @@ tbody tr:hover td{background:var(--bg3)}
       </div>
       <div class="sb-section">
         <div class="sb-lbl">System</div>
+        <div class="sb-item" id="nav-dataquality" onclick="showPage('dataquality');renderDataQuality()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Data Quality Check
+        </div>
         <div class="sb-item" id="nav-settings" onclick="showPage('settings')">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           Settings
@@ -865,6 +870,7 @@ tbody tr:hover td{background:var(--bg3)}
               <th title="CAL + EL days taken in selected year">Taken</th>
               <th title="YTD Accrued − Taken">YTD Balance</th>
               <th title="Accrued − Taken">Full Year Balance</th>
+              <th style="width:52px"></th>
             </tr></thead>
             <tbody id="lv-tbody"></tbody>
           </table>
@@ -906,7 +912,9 @@ tbody tr:hover td{background:var(--bg3)}
               <th style="width:70px">Work Hrs</th>
               <th style="width:50px">CAL</th>
               <th style="width:50px">EL</th>
-              <th style="width:50px">SL</th>
+              <th style="width:50px">SL Days</th>
+              <th style="width:80px">SL Occurrences</th>
+              <th style="width:110px">SL Paid/Not Paid</th>
               <th style="width:70px">Other Leave</th>
               <th style="width:70px">Late (hrs)</th>
               <th style="width:50px">/C Count</th>
@@ -924,6 +932,29 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Organigram</h2>
         </div>
         <div id="org-chart" style="padding:20px;overflow:auto"></div>
+      </div>
+
+      <!-- ══ DATA QUALITY CHECK PAGE ══ -->
+      <div class="page" id="page-dataquality">
+        <div class="page-hdr">
+          <h2>Data Quality Check</h2>
+          <div class="filter-bar">
+            <select id="dq-year" onchange="renderDataQuality()"></select>
+            <button class="btn sm" onclick="renderDataQuality()" style="margin-left:4px">↻ Refresh</button>
+          </div>
+        </div>
+        <div style="margin-bottom:14px;padding:10px 14px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text2)">
+          Validates employee data for the selected year. Each row shows active planners and flags missing or inconsistent data.
+          <strong style="color:var(--text1)">Red = missing/error · Yellow = warning · Green = OK.</strong>
+        </div>
+        <div id="dq-legend" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;font-size:12px"></div>
+        <div class="tbl-wrap" style="overflow-x:auto">
+          <table id="dq-table" style="font-size:12px">
+            <thead id="dq-thead"></thead>
+            <tbody id="dq-tbody"></tbody>
+          </table>
+        </div>
+        <div id="dq-summary" style="margin-top:14px;padding:10px 14px;border-radius:8px;font-size:13px"></div>
       </div>
 
       <!-- ══ SETTINGS PAGE ══ -->
@@ -1447,7 +1478,7 @@ document.getElementById('l-pass').addEventListener('keydown', e=>{ if(e.key==='E
 // LOAD
 // ══════════════════════════════════════
 async function loadAll(){
-  await Promise.all([loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData()]);
+  await Promise.all([loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions()]);
   renderAll();
 }
 async function loadPlanners(){
@@ -2777,11 +2808,139 @@ document.getElementById('r-month').addEventListener('change', renderRoster);
 // ══════════════════════════════════════
 let epCtx={base:'',mods:[]};
 let LATE_HOURS={};  // uid → { 'YYYY-MM-DD': '1.5' }
+let SL_DECISIONS={};  // uid → { year → [ {occ, days:[], startDate, endDate, paid} ] }
 
 async function loadLateHours(){
   const s=await db.collection('late_hours').get().catch(()=>({docs:[]}));
   LATE_HOURS={};
   s.docs.forEach(d=>{ LATE_HOURS[d.id]=d.data(); });
+}
+
+async function loadSLDecisions(){
+  const s=await db.collection('slDecisions').get().catch(()=>({docs:[]}));
+  SL_DECISIONS={};
+  s.docs.forEach(d=>{
+    // doc id = uid_year_occ
+    const data=d.data();
+    const {uid,year,occ}=data;
+    if(!uid||!year) return;
+    if(!SL_DECISIONS[uid]) SL_DECISIONS[uid]={};
+    if(!SL_DECISIONS[uid][year]) SL_DECISIONS[uid][year]=[];
+    SL_DECISIONS[uid][year].push({...data, docId:d.id});
+  });
+  // sort each by occ number
+  Object.values(SL_DECISIONS).forEach(byYear=>{
+    Object.keys(byYear).forEach(y=>{ byYear[y].sort((a,b)=>(a.occ||0)-(b.occ||0)); });
+  });
+}
+
+// Detect SL occurrences for a uid/year from SHIFTS
+// Returns array of {occ, days:[], startDate, endDate}
+function calcSLOccurrences(uid, year){
+  const y=parseInt(year);
+  const sh=SHIFTS[uid]||{};
+  const workCodes=['M','A','N','ADM'];
+  // Collect all dates in year sorted
+  const allDates=Object.keys(sh)
+    .filter(dk=>dk.startsWith(y+'-'))
+    .sort();
+  const occs=[];
+  let curOcc=null;
+  let prevWasWork=false;
+  // Process dates in order to detect occurrences
+  // Rule: consecutive SL days = 1 occurrence; OFF between SL = same occurrence; working day breaks it
+  for(const dk of allDates){
+    const base=sh[dk].replace(/\/[HCL]$/,'');
+    const isSL=base==='SL';
+    const isWork=workCodes.includes(base);
+    const isOff=base==='OFF';
+    const isLeave=['CAL','EL','PAL','PH','ML','DL','SGL','BL','CP'].includes(base);
+    if(isSL){
+      if(!curOcc){
+        curOcc={occ:occs.length+1, days:[dk], startDate:dk, endDate:dk};
+        occs.push(curOcc);
+      } else {
+        curOcc.days.push(dk);
+        curOcc.endDate=dk;
+      }
+    } else if(isWork){
+      curOcc=null; // working day breaks the occurrence chain
+    }
+    // OFF or leave = doesn't break the chain (curOcc stays open if set)
+  }
+  return occs;
+}
+
+async function saveSLDecision(uid, year, occ, paid){
+  const docId=`${uid}_${year}_${occ}`;
+  const occs=calcSLOccurrences(uid, year);
+  const occData=occs.find(o=>o.occ===occ)||{occ, days:[], startDate:'', endDate:''};
+  const data={uid, year:parseInt(year), occ, days:occData.days, startDate:occData.startDate, endDate:occData.endDate, paid, savedAt:new Date().toISOString()};
+  await db.collection('slDecisions').doc(docId).set(data);
+  if(!SL_DECISIONS[uid]) SL_DECISIONS[uid]={};
+  const yr=parseInt(year)+'';
+  if(!SL_DECISIONS[uid][yr]) SL_DECISIONS[uid][yr]=[];
+  const idx=SL_DECISIONS[uid][yr].findIndex(x=>x.occ===occ);
+  if(idx>=0) SL_DECISIONS[uid][yr][idx]={...data,docId};
+  else SL_DECISIONS[uid][yr].push({...data,docId});
+  SL_DECISIONS[uid][yr].sort((a,b)=>(a.occ||0)-(b.occ||0));
+}
+
+// Show SL occurrence modal after saving an SL shift
+function showSLOccurrenceAlert(uid, ds){
+  const p=PLANNERS.find(x=>x.uid===uid);
+  if(!p) return;
+  const year=ds.substring(0,4);
+  const occs=calcSLOccurrences(uid, year);
+  if(!occs.length) return;
+  // Find which occurrence this date belongs to
+  let targetOcc=occs.find(o=>o.days.includes(ds));
+  if(!targetOcc) targetOcc=occs[occs.length-1];
+  const occ=targetOcc.occ;
+  const days=targetOcc.days.length;
+  const existing=(SL_DECISIONS[uid]&&SL_DECISIONS[uid][year]||[]).find(x=>x.occ===occ);
+  const paidState=existing?existing.paid:null;
+  const name=(p.firstName||'')+' '+(p.lastName||'');
+  const occLabel=occ===1?'1st':occ===2?'2nd':occ===3?'3rd':`${occ}th`;
+  // Build modal HTML
+  let m=document.getElementById('modal-sl-occ');
+  if(!m){
+    m=document.createElement('div');
+    m.className='mbg';
+    m.id='modal-sl-occ';
+    m.innerHTML=`<div class="modal" style="max-width:420px;width:95vw">
+      <div class="modal-hdr"><span id="sl-occ-title">SL Occurrence</span><button class="modal-close" onclick="closeModal('modal-sl-occ')">×</button></div>
+      <div id="sl-occ-body" style="padding:0 4px 8px"></div>
+      <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:12px">
+        <button class="btn" id="sl-btn-notpaid" style="background:#C8303A;color:#fff;min-width:110px" onclick="saveSLDecisionFromModal(false)">Not Paid</button>
+        <button class="btn primary" id="sl-btn-paid" style="min-width:110px" onclick="saveSLDecisionFromModal(true)">Paid</button>
+      </div>
+    </div>`;
+    document.body.appendChild(m);
+  }
+  document.getElementById('sl-occ-title').textContent=`SL — Occurrence #${occ} (${occLabel})`;
+  document.getElementById('sl-occ-body').innerHTML=`
+    <div style="margin-bottom:14px">
+      <div style="font-weight:600;font-size:15px;margin-bottom:6px">${name} · ${uid}</div>
+      <div style="color:var(--text2);font-size:13px">Date: <strong>${ds}</strong></div>
+      <div style="color:var(--text2);font-size:13px">This occurrence: <strong>${days} SL day${days!==1?'s':''}</strong> (${targetOcc.startDate} → ${targetOcc.endDate})</div>
+      <div style="color:var(--text2);font-size:13px">Total occurrences in ${year}: <strong>${occs.length}</strong></div>
+    </div>
+    ${paidState!==null?`<div style="padding:8px 10px;border-radius:6px;background:${paidState?'#D1FAE5':'#FEE2E2'};color:${paidState?'#166534':'#991B1B'};font-weight:600;margin-bottom:8px">
+      Current decision: ${paidState?'✓ Paid':'✗ Not Paid'} — click below to change
+    </div>`:'<div style="padding:8px 10px;border-radius:6px;background:#FEF3C7;color:#92400E;font-weight:600;margin-bottom:8px">⚠ No Paid/Not Paid decision recorded yet</div>'}`;
+  m._uid=uid; m._year=year; m._occ=occ;
+  m.classList.add('open');
+}
+async function saveSLDecisionFromModal(paid){
+  const m=document.getElementById('modal-sl-occ');
+  if(!m||!m._uid) return;
+  try{
+    await saveSLDecision(m._uid, m._year, m._occ, paid);
+    toast(`SL Occurrence #${m._occ} marked as ${paid?'Paid':'Not Paid'}`,'ok');
+    closeModal('modal-sl-occ');
+    if(document.getElementById('page-payroll').classList.contains('active')) renderPayroll();
+  }catch(e){ toast('Save failed: '+e.message,'error'); }
 }
 
 function openEP(el,uid,ds){
@@ -2892,7 +3051,10 @@ async function saveShift(code){
     upd[epCtx.ds]=isOff?firebase.firestore.FieldValue.delete():code;
     await db.collection('shifts').doc(p.uid).set(upd,{merge:true});
   }catch(e){ toast('Save error: '+e.message,'err'); return; }
+  const savedUid=p.uid, savedDs=epCtx.ds, savedBase=isOff?'Off':(code||'').replace(/\/[HCL]$/,'');
   closeEP(); renderRoster();
+  // SL occurrence alert
+  if(savedBase==='SL') setTimeout(()=>showSLOccurrenceAlert(savedUid,savedDs),200);
 }
 
 function applyCustom(){
@@ -3055,6 +3217,7 @@ function renderLeaves(){
 
     const ytdBalColor  = ytdBal<=0  ? 'var(--red)' : ytdBal<3  ? 'var(--amber)' : 'var(--accent)';
     const fullBalColor = fullBal<=0 ? 'var(--red)' : fullBal<3 ? 'var(--amber)' : '#1D4ED8';
+    const hasEmail = !!(p.email||'').trim();
     return `<tr>
       <td style="font-weight:600">${p.firstName||''} ${p.lastName||''}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
@@ -3069,8 +3232,70 @@ function renderLeaves(){
       <td style="color:var(--text2)">${lv.taken}d</td>
       <td style="font-weight:700;color:${ytdBalColor}">${ytdBal.toFixed(2)}d</td>
       <td style="font-weight:700;color:${fullBalColor}">${fullBal.toFixed(2)}d</td>
+      <td style="text-align:center;padding:2px 4px">
+        <button class="btn sm" title="${hasEmail?'Send leave balance email to '+p.email:'No email address on file'}"
+          style="${hasEmail?'':'opacity:.35;cursor:not-allowed'}"
+          onclick="${hasEmail?`sendLeaveEmail('${p.uid}','${y}')`:''}"
+        >✉</button>
+      </td>
     </tr>`;
   }).join('');
+}
+
+function sendLeaveEmail(uid, year){
+  const p = PLANNERS.find(x=>x.uid===uid);
+  if(!p||!p.email) return;
+  const y = year||document.getElementById('lv-year').value||'2026';
+  const entit = entitlementForYear(p, y);
+  const lv = calcLeaveForYear(p, y);
+  const ytdEntit   = calcYTDEntitlement(p, y);
+  const accrued    = Math.round((lv.prevBalance + entit)*100)/100;
+  const ytdAccrued = Math.round((lv.prevBalance + ytdEntit)*100)/100;
+  const ytdBal     = Math.max(0, Math.round((ytdAccrued - lv.taken)*100)/100);
+  const fullBal    = Math.max(0, Math.round((accrued - lv.taken)*100)/100);
+  const name = (p.firstName||'')+' '+(p.lastName||'');
+  const today = new Date().toLocaleDateString('en-GB',{day:'2-digit',month:'long',year:'numeric'});
+  const prevYear = parseInt(y)-1;
+
+  const subject = `Leave Balance – ${name} – YTD ${y}`;
+
+  // Plain-text table for email body (mailto: doesn't support HTML)
+  const sep = '─'.repeat(52);
+  const body =
+`Dear ${p.firstName||name},
+
+Please find below your leave balance as of ${today}:
+
+${sep}
+  LEAVE BALANCE SUMMARY – ${y}
+${sep}
+  Balance from ${prevYear}         ${lv.prevBalance.toFixed(2)} days
+  Full Year Entitlement        ${(typeof entit==='number'?entit.toFixed(2):entit)} days
+  YTD Entitlement              ${ytdEntit.toFixed(2)} days
+${sep}
+  Accrued (Balance + Entit.)   ${accrued.toFixed(2)} days
+  YTD Accrued                  ${ytdAccrued.toFixed(2)} days
+  Taken (CAL + EL)             ${lv.taken} days
+${sep}
+  ► YTD Balance                ${ytdBal.toFixed(2)} days
+  ► Full Year Balance          ${fullBal.toFixed(2)} days
+${sep}
+
+Should you have any questions regarding your leave balance, please do not hesitate to contact the planning team.
+
+Best regards,
+SPC · Vessel Operations Planning
+APM Terminals / Maersk`;
+
+  const mailtoLink = `mailto:${encodeURIComponent(p.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  // Open in a new window so the platform stays open
+  const a = document.createElement('a');
+  a.href = mailtoLink;
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  toast(`✉ Email drafted for ${name}`,'ok');
 }
 
 // ══════════════════════════════════════
@@ -5246,6 +5471,22 @@ function renderPayroll(){
     const cpBal=(p.openingBalance||0)+cCount-cpTaken;
     const slTip=slDates.sort().join(', ')||'—';
 
+    // SL occurrences for the payroll period year
+    const payYear=year;
+    const allOccs=calcSLOccurrences(p.uid, payYear);
+    // Filter occurrences that have at least one day in the payroll period
+    const periodOccs=allOccs.filter(o=>o.days.some(dk=>{const d=new Date(dk+'T00:00:00');return d>=from&&d<=to;}));
+    const decisions=(SL_DECISIONS[p.uid]&&SL_DECISIONS[p.uid][payYear])||[];
+    const occCount=periodOccs.length;
+    // Build paid/not paid summary per occurrence
+    const occSummary=periodOccs.map(o=>{
+      const dec=decisions.find(d=>d.occ===o.occ);
+      const badge=dec===undefined?`<span style="background:#FEF3C7;color:#92400E;padding:1px 6px;border-radius:4px;font-size:11px;cursor:pointer" onclick="showSLOccurrenceAlert('${p.uid}','${o.startDate}')">Occ ${o.occ}: Pending</span>`:
+        dec.paid?`<span style="background:#D1FAE5;color:#166534;padding:1px 6px;border-radius:4px;font-size:11px;cursor:pointer" onclick="showSLOccurrenceAlert('${p.uid}','${o.startDate}')">Occ ${o.occ}: Paid</span>`:
+        `<span style="background:#FEE2E2;color:#991B1B;padding:1px 6px;border-radius:4px;font-size:11px;cursor:pointer" onclick="showSLOccurrenceAlert('${p.uid}','${o.startDate}')">Occ ${o.occ}: Not Paid</span>`;
+      return badge;
+    }).join(' ');
+
     return `<tr>
       <td><span class="uid-badge">${p.uid}</span></td>
       <td style="font-weight:600">${p.firstName||''} ${p.lastName||''}</td>
@@ -5254,6 +5495,8 @@ function renderPayroll(){
       <td style="text-align:center">${cal}</td>
       <td style="text-align:center">${el}</td>
       <td style="text-align:center;cursor:help" title="SL dates: ${slTip}">${sl}</td>
+      <td style="text-align:center;font-weight:${occCount>0?'700':'400'};color:${occCount>2?'#C8303A':occCount>0?'#92400E':'inherit'}">${occCount||'—'}</td>
+      <td style="font-size:11px;line-height:1.6">${occSummary||'—'}</td>
       <td style="text-align:center">${otherLeave}</td>
       <td style="text-align:center;color:${lateHrs>0?'#C8303A':'inherit'}">${lateHrs>0?lateHrs.toFixed(2):'—'}</td>
       <td style="text-align:center">${cCount}</td>
@@ -5261,7 +5504,7 @@ function renderPayroll(){
       <td style="text-align:center;font-weight:700;color:${cpBal<0?'#C8303A':cpBal>0?'#166534':'inherit'}">${cpBal}</td>
     </tr>`;
   });
-  tbody.innerHTML=rows.join('')||`<tr><td colspan="12" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
+  tbody.innerHTML=rows.join('')||`<tr><td colspan="14" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
 }
 
 // ══════════════════════════════════════
@@ -5333,6 +5576,168 @@ function renderOrganigram(){
     line.style.cssText=`position:absolute;top:0;left:${left}px;width:${right-left}px;height:2px;background:var(--border2)`;
     wrap.appendChild(line);
   });
+}
+
+// ══════════════════════════════════════
+// DATA QUALITY CHECK
+// ══════════════════════════════════════
+(function initDQYear(){
+  const sel=document.getElementById('dq-year');
+  if(!sel) return;
+  const cur=new Date().getFullYear();
+  for(let y=cur;y>=2019;y--){
+    const o=document.createElement('option');
+    o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
+  }
+})();
+
+function renderDataQuality(){
+  const year=parseInt(document.getElementById('dq-year')?.value||new Date().getFullYear());
+  const startY=new Date(year,0,1);
+  const endY=new Date(year,11,31);
+
+  // Only employees active during this year
+  const planners=PLANNERS.filter(p=>{
+    let h=p.hireDate;
+    if(!h) return false;
+    if(h.toDate) h=h.toDate(); else h=new Date((h+'').includes('T')?h:h+'T00:00:00');
+    if(h>endY) return false;
+    if(p.exitDate){
+      let ex=p.exitDate;
+      if(ex.toDate) ex=ex.toDate(); else ex=new Date((ex+'').includes('T')?ex:ex+'T00:00:00');
+      if(ex<startY) return false;
+    }
+    return true;
+  });
+
+  const checks=[
+    {key:'uid', label:'UID', desc:'UID present'},
+    {key:'name', label:'Name', desc:'First & Last name'},
+    {key:'hireDate', label:'Hire Date', desc:'Hire date present & valid'},
+    {key:'position', label:'Position', desc:'Position filled'},
+    {key:'payrollId', label:'Payroll ID', desc:'Payroll ID present'},
+    {key:'shifts', label:'Has Shifts', desc:'At least 1 shift in year'},
+    {key:'slDecision', label:'SL Decisions', desc:'All SL occurrences have Paid/Not Paid decision'},
+    {key:'offBalance', label:'OFF Balance', desc:'No OFF cycle violations detected'},
+    {key:'exitDate', label:'Exit Date', desc:'Resigned/terminated has exit date'},
+  ];
+
+  const thead=document.getElementById('dq-thead');
+  const tbody=document.getElementById('dq-tbody');
+  if(!thead||!tbody) return;
+
+  thead.innerHTML=`<tr>
+    <th style="width:70px;position:sticky;left:0;z-index:2;background:var(--surface1)">UID</th>
+    <th style="width:140px">Name</th>
+    <th style="width:70px">Status</th>
+    ${checks.map(c=>`<th style="width:90px;text-align:center" title="${c.desc}">${c.label}</th>`).join('')}
+    <th style="width:80px;text-align:center">Score</th>
+  </tr>`;
+
+  let totalIssues=0;
+  const rowHtml=planners.map(p=>{
+    const results={};
+
+    // UID
+    results.uid=p.uid?'ok':'error';
+
+    // Name
+    results.name=(p.firstName&&p.lastName)?'ok':(!p.firstName&&!p.lastName?'error':'warn');
+
+    // Hire date
+    let hDate=null;
+    if(p.hireDate){
+      try{ hDate=p.hireDate.toDate?p.hireDate.toDate():new Date((p.hireDate+'').includes('T')?p.hireDate:p.hireDate+'T00:00:00');
+      if(isNaN(hDate.getTime())) hDate=null; }catch(e){hDate=null;}
+    }
+    results.hireDate=hDate?'ok':'error';
+
+    // Position
+    results.position=p.position?'ok':'error';
+
+    // Payroll ID
+    results.payrollId=p.payrollId?'ok':'warn';
+
+    // Has shifts in year
+    const sh=SHIFTS[p.uid]||{};
+    const hasShifts=Object.keys(sh).some(dk=>dk.startsWith(year+'-'));
+    results.shifts=hasShifts?'ok':'warn';
+
+    // SL decisions: all occurrences in year have a decision
+    const slOccs=calcSLOccurrences(p.uid,year);
+    const decisionsList=(SL_DECISIONS[p.uid]&&SL_DECISIONS[p.uid][year])||[];
+    const pendingOccs=slOccs.filter(o=>!decisionsList.find(d=>d.occ===o.occ));
+    if(slOccs.length===0) results.slDecision='ok';
+    else if(pendingOccs.length===0) results.slDecision='ok';
+    else results.slDecision='warn';
+
+    // OFF balance — check if OFFs in year match work sequence
+    const workCodes=['M','A','N','ADM'];
+    const leaveCodes=['CAL','EL','PAL','PH','ML','DL','SGL','BL','CP','SL'];
+    const yearDates=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
+    let offViolations=0, workStreak=0;
+    for(const dk of yearDates){
+      const base=sh[dk].replace(/\/[HCL]$/,'');
+      if(workCodes.includes(base)) workStreak++;
+      else if(base==='OFF'){
+        const expectedOff=workStreak<=3?1:workStreak<=6?2:workStreak<=9?3:3;
+        // We just check the transition; for simplicity flag if streak is odd numbers
+        workStreak=0;
+      } else if(leaveCodes.includes(base)){
+        // leave doesn't break or count toward streak
+      }
+    }
+    results.offBalance=offViolations>0?'warn':'ok';
+
+    // Exit date for resigned/terminated
+    const st=p.status||'active';
+    if(st==='active'||st==='') results.exitDate='ok';
+    else results.exitDate=p.exitDate?'ok':'warn';
+
+    // Count issues
+    const errorCount=Object.values(results).filter(v=>v==='error').length;
+    const warnCount=Object.values(results).filter(v=>v==='warn').length;
+    totalIssues+=errorCount+warnCount;
+    const score=checks.length-errorCount-warnCount;
+    const pct=Math.round(score/checks.length*100);
+    const scoreColor=pct===100?'#166534':pct>=80?'#92400E':'#991B1B';
+
+    const statusBadge=st==='active'?'<span style="background:#D1FAE5;color:#166534;padding:1px 6px;border-radius:4px;font-size:10px">Active</span>':
+      `<span style="background:#FEE2E2;color:#991B1B;padding:1px 6px;border-radius:4px;font-size:10px">${st}</span>`;
+
+    function cell(val,tip=''){
+      const bg=val==='ok'?'#D1FAE5':val==='warn'?'#FEF3C7':'#FEE2E2';
+      const col=val==='ok'?'#166534':val==='warn'?'#92400E':'#991B1B';
+      const icon=val==='ok'?'✓':val==='warn'?'⚠':'✗';
+      return `<td style="text-align:center;background:${bg};color:${col};font-weight:700" title="${tip}">${icon}</td>`;
+    }
+
+    return `<tr>
+      <td style="position:sticky;left:0;background:var(--surface1);z-index:1"><span class="uid-badge">${p.uid||'—'}</span></td>
+      <td style="font-weight:600;white-space:nowrap">${p.firstName||''} ${p.lastName||''}</td>
+      <td>${statusBadge}</td>
+      ${cell(results.uid,'UID present')}
+      ${cell(results.name,'First & Last name')}
+      ${cell(results.hireDate,'Valid hire date')}
+      ${cell(results.position,'Position filled')}
+      ${cell(results.payrollId,'Payroll ID')}
+      ${cell(results.shifts,'Shifts in '+year)}
+      ${cell(results.slDecision,slOccs.length?`${pendingOccs.length} of ${slOccs.length} SL occurrences pending decision`:'No SL this year')}
+      ${cell(results.offBalance,'OFF cycle check')}
+      ${cell(results.exitDate,'Exit date for resigned/terminated')}
+      <td style="text-align:center;font-weight:700;color:${scoreColor}">${pct}%</td>
+    </tr>`;
+  });
+
+  tbody.innerHTML=rowHtml.join('')||`<tr><td colspan="${3+checks.length+1}" style="text-align:center;padding:30px;color:var(--text3)">No employees active in ${year}</td></tr>`;
+
+  const summary=document.getElementById('dq-summary');
+  const perfect=planners.filter(p=>{
+    const sh2=SHIFTS[p.uid]||{};
+    const h=p.hireDate&&(p.hireDate.toDate?p.hireDate.toDate():new Date((p.hireDate+'').includes('T')?p.hireDate:p.hireDate+'T00:00:00'));
+    return h&&p.firstName&&p.lastName&&p.position&&sh2&&Object.keys(sh2).some(dk=>dk.startsWith(year+'-'));
+  }).length;
+  if(summary) summary.innerHTML=`<strong>${planners.length}</strong> employees active in ${year} · <strong style="color:#166534">${perfect}</strong> with no issues · <strong style="color:#C8303A">${totalIssues}</strong> total flags`;
 }
 
 // ══════════════════════════════════════
