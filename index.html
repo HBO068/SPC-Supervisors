@@ -814,11 +814,13 @@ tbody tr:hover td{background:var(--bg3)}
           <table>
             <thead><tr>
               <th>Name</th><th>UID</th><th>Position</th><th>Hire Date</th><th>Status</th>
-              <th title="Annual entitlement for selected year">Entitlement</th>
-              <th id="lv-th-prev" title="Balance carried from previous year (after 2-year rule)">Prev Balance</th>
-              <th title="Accrued during selected year">YTD Accrued</th>
+              <th id="lv-th-prev" title="Balance carried from previous year (after 2-year rule)">Last Year Balance</th>
+              <th title="Full year entitlement (prorated for hire/exit year)">Entitlement</th>
+              <th title="Entitlement earned year-to-date: months elapsed × rate">YTD Entitlement</th>
+              <th title="YTD Entitlement + Last Year Balance">YTD Accrued</th>
               <th title="CAL + EL days taken in selected year">Taken</th>
-              <th title="Cumulative balance = Prev + YTD Accrued - Taken (2-year rule applied)">Balance</th>
+              <th title="YTD Accrued − Taken">YTD Balance</th>
+              <th title="Full Entitlement + Last Year Balance − Taken">Full Year Balance</th>
             </tr></thead>
             <tbody id="lv-tbody"></tbody>
           </table>
@@ -2946,7 +2948,7 @@ function renderLeaves(){
   if(thPrev) thPrev.textContent = `Balance from ${parseInt(y)-1}`;
 
   if(!list.length){
-    tbody.innerHTML=`<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:24px">No employees found for the selected year / filter.</td></tr>`;
+    tbody.innerHTML=`<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:24px">No employees found for the selected year / filter.</td></tr>`;
     return;
   }
 
@@ -2954,18 +2956,34 @@ function renderLeaves(){
     const st = _derivedExitStatus(p);
     const entit = entitlementForYear(p, y);
     const lv = calcLeaveForYear(p, y);
-    const balColor = lv.balance<=0 ? 'var(--red)' : lv.balance<3 ? 'var(--amber)' : 'var(--accent)';
+
+    // YTD Entitlement = what has been earned so far this year (calcAccruedInYear uses today as cutoff for current year)
+    const ytdEntit = lv.ytdAccrued; // already capped at today by calcAccruedInYear
+
+    // YTD Accrued = YTD Entitlement + last year balance
+    const ytdAccrued = Math.round((ytdEntit + lv.prevBalance) * 100) / 100;
+
+    // YTD Balance = YTD Accrued - Taken
+    const ytdBal = Math.max(0, Math.round((ytdAccrued - lv.taken) * 100) / 100);
+
+    // Full Year Balance = Full Entitlement + Last Year Balance - Taken
+    const fullBal = Math.max(0, Math.round((entit + lv.prevBalance - lv.taken) * 100) / 100);
+
+    const ytdBalColor = ytdBal<=0 ? 'var(--red)' : ytdBal<3 ? 'var(--amber)' : 'var(--accent)';
+    const fullBalColor = fullBal<=0 ? 'var(--red)' : fullBal<3 ? 'var(--amber)' : '#1D4ED8';
     return `<tr>
       <td style="font-weight:600">${p.firstName||''} ${p.lastName||''}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
       <td>${posBadge(p.position)}</td>
       <td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td>
       <td>${statusPill(st)}</td>
+      <td style="color:var(--text2);font-weight:600">${lv.prevBalance.toFixed(2)}d</td>
       <td style="color:var(--text2)">${entit}d/yr</td>
-      <td style="color:var(--text2)">${lv.prevBalance.toFixed(2)}d</td>
-      <td style="color:var(--text2)">${lv.ytdAccrued.toFixed(2)}d</td>
+      <td style="color:var(--text2)">${ytdEntit.toFixed(2)}d</td>
+      <td style="color:var(--text2);font-weight:600">${ytdAccrued.toFixed(2)}d</td>
       <td style="color:var(--text2)">${lv.taken}d</td>
-      <td style="font-weight:700;color:${balColor}">${lv.balance.toFixed(2)}d</td>
+      <td style="font-weight:700;color:${ytdBalColor}">${ytdBal.toFixed(2)}d</td>
+      <td style="font-weight:700;color:${fullBalColor}">${fullBal.toFixed(2)}d</td>
     </tr>`;
   }).join('');
 }
