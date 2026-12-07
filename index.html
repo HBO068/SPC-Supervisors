@@ -733,6 +733,12 @@ tbody tr:hover td{background:var(--bg3)}
               <div style="font-weight:700;font-size:14px;margin-bottom:4px">Upload Historical Roster</div>
               <div style="color:var(--text3);font-size:11px">2021_Roster.xlsx, 2022_Roster.xlsx … — matched by UID</div>
             </div>
+            <div style="margin-bottom:10px;display:flex;align-items:center;gap:8px">
+              <label style="display:flex;align-items:center;gap:6px;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2)">
+                <input type="checkbox" id="hist-force-override" style="width:14px;height:14px;accent-color:var(--accent)">
+                Force Override — overwrite ALL existing shifts (use for re-uploads to fix date errors)
+              </label>
+            </div>
             <div id="history-stats" style="display:none;margin-bottom:14px"></div>
             <div id="history-conflict-wrap" style="display:none">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
@@ -2508,7 +2514,7 @@ function makePill(code){
 
 // Render a roster cell pill (no epCtx needed here)
 function cellPill(code, uid, ds){
-  if(!code) return '';
+  if(!code) return '<span class="sp sOff">O</span>';
   const baseCls=pillCls(code);
   const mods=code.split('/').slice(1);
   let modClass='';
@@ -4702,31 +4708,26 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
     // raw:false so dates come through as Date objects via cellDates
     const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:false});
 
-    // Build UID→planner map (trim + lowercase for safety)
+    // Build UID→planner map (trim for safety) — includes all planners incl. terminated
     const byUid={};
     PLANNERS.forEach(p=>{ if(p.uid) byUid[p.uid.toString().trim()]=p; });
 
-    // Header row = index 3, dates start at col 18
-    const headerRow=rows[3]||[];
-    const DATE_START=18;
-    const dateCols=[];
-    for(let c=DATE_START;c<headerRow.length;c++){
-      const h=headerRow[c];
-      if(h===null||h===undefined||h==='') continue;
-      const dateStr=_parseHistDate(h);
-      if(!dateStr) continue;
-      dateCols.push({col:c,date:dateStr});
-    }
-
-    updateBusy(`Found ${dateCols.length} date columns — scanning employees…`, 22);
-    await _yield();
-
-    // Build UID map directly from sheet col 1 (rows 4+) to catch exact format used
+    // Build UID map directly from sheet col 1 (rows 4+) using raw values
     const ws2=wb.Sheets[sheetName];
     const rowsRaw=XLSX.utils.sheet_to_json(ws2,{header:1,defval:null,raw:true});
 
-    // Date cols from raw sheet — header row 3, col 18+
+    // Auto-detect DATE_START: scan header row (index 3) for first date-like value
+    // Dates can be numeric serials (raw:true) or Date objects
     const headerRaw=rowsRaw[3]||[];
+    let DATE_START=6; // fallback
+    for(let c=5;c<headerRaw.length;c++){
+      const h=headerRaw[c];
+      if(h===null||h===undefined) continue;
+      if(typeof h==='number' && h>40000 && h<60000){ DATE_START=c; break; } // Excel date serial
+      if(h instanceof Date){ DATE_START=c; break; }
+    }
+
+    // Build date column list from raw sheet header
     const dateColsRaw=[];
     for(let c=DATE_START;c<headerRaw.length;c++){
       const h=headerRaw[c];
@@ -4745,11 +4746,22 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
       if(dateStr) dateColsRaw.push({col:c,date:dateStr});
     }
 
-    // Use whichever gave us more dates
-    const finalDateCols=dateColsRaw.length>=dateCols.length?dateColsRaw:dateCols;
+    const finalDateCols=dateColsRaw;
+
+    // Also parse cellDates version for cross-check
+    const headerRow=rows[3]||[];
+    const dateCols=[];
+    for(let c=DATE_START;c<headerRow.length;c++){
+      const h=headerRow[c];
+      if(h===null||h===undefined||h==='') continue;
+      const dateStr=_parseHistDate(h);
+      if(dateStr) dateCols.push({col:c,date:dateStr});
+    }
+    // Use whichever gave more dates
+    const useCols=finalDateCols.length>=dateCols.length?finalDateCols:dateCols;
 
     const totalRows=rowsRaw.length-4;
-    updateBusy(`Processing ${totalRows} employees across ${finalDateCols.length} dates…`, 30);
+    updateBusy(`Processing ${totalRows} employees across ${useCols.length} dates… (dates start col ${DATE_START})`, 30);
     await _yield();
 
     let matched=0, skipped=0;
@@ -4762,15 +4774,16 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
       const uid=(row[1]===null||row[1]===undefined)?'':row[1].toString().trim();
       if(!uid) continue;
       const planner=byUid[uid];
-      if(!planner){skipped++;continue;}
+      // Allow terminated/resigned employees: use uid from sheet directly if not in PLANNERS
+      const displayName=planner?(planner.firstName||'')+' '+(planner.lastName||''):uid;
       matched++;
-      finalDateCols.forEach(({col,date})=>{
+      useCols.forEach(({col,date})=>{
         const raw=row[col];
         if(raw===null||raw===undefined||raw==='') return;
         const code=raw.toString().trim();
-        // Skip purely numeric values (leaked serials) and empty
-        if(!code||/^\d+(\.\d+)?$/.test(code)) return;
-        toProcess.push({uid:planner.uid,name:(planner.firstName||'')+' '+(planner.lastName||''),date,code});
+        // Skip purely numeric values (leaked serials), 'O' (day off = no entry), and empty
+        if(!code||/^\d+(\.\d+)?$/.test(code)||code==='O') return;
+        toProcess.push({uid,name:displayName,date,code});
       });
       if((r-4)%CHUNK===0){
         const pct=30+Math.round(((r-4)/Math.max(totalRows,1))*55);
@@ -4784,9 +4797,10 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
 
     _histQueue=[];
     _histConflicts=[];
+    const forceOverride=document.getElementById('hist-force-override')?.checked;
     toProcess.forEach(item=>{
       const existing=(SHIFTS[item.uid]||{})[item.date];
-      if(!existing||existing===item.code){
+      if(forceOverride||!existing||existing===item.code){
         _histQueue.push(item);
       } else {
         _histConflicts.push({...item,existing,choice:'use'});
@@ -4796,7 +4810,7 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
     const statsEl=document.getElementById('history-stats');
     statsEl.style.display='block';
     statsEl.innerHTML=`<div class="upload-progress">
-      ✅ Matched <b>${matched}</b> employees · ⚠️ Skipped <b>${skipped}</b> unknown UIDs · 🔄 <b>${_histConflicts.length}</b> conflicts · ✓ <b>${_histQueue.length}</b> entries ready
+      ✅ Processed <b>${matched}</b> employees · ${forceOverride?`<b style="color:#0070C0">⚡ Force Override ON — all ${_histQueue.length} shifts will overwrite existing</b>`:`🔄 <b>${_histConflicts.length}</b> conflicts · ✓ <b>${_histQueue.length}</b> entries ready`}
     </div>`;
 
     if(_histConflicts.length){
