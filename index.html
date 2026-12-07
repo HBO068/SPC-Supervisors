@@ -987,6 +987,7 @@ tbody tr:hover td{background:var(--bg3)}
               <option value="off">OFF Cycle Violations</option>
               <option value="cp">CP Balance Negative</option>
             </select>
+            <input type="text" id="alerts-search" placeholder="Search employee…" oninput="renderAlerts()" style="width:160px">
             <button class="btn sm" onclick="renderAlerts()">↻ Refresh</button>
           </div>
         </div>
@@ -5722,6 +5723,7 @@ function renderCPBalance(){
 function renderAlerts(){
   const year=parseInt(document.getElementById('alerts-year')?.value||new Date().getFullYear());
   const typeFilter=document.getElementById('alerts-type')?.value||'all';
+  const q=(document.getElementById('alerts-search')?.value||'').toLowerCase();
   const body=document.getElementById('alerts-body');
   const summaryBar=document.getElementById('alerts-summary-bar');
   if(!body) return;
@@ -5730,7 +5732,7 @@ function renderAlerts(){
   const leaveCodes=['CAL','EL','PAL','PH','ML','DL','SGL','BL','CP','SL'];
   const allAlerts=[];
 
-  PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&(p.status||'active')==='active').forEach(p=>{
+  PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&(p.status||'active')==='active'&&(!q||((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q))).forEach(p=>{
     const sh=SHIFTS[p.uid]||{};
     const name=(p.firstName||'')+' '+(p.lastName||'');
 
