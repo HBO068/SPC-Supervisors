@@ -2686,7 +2686,8 @@ function renderEP(){
   // Base buttons
   document.getElementById('epBase').innerHTML=BASE_CODES.map(c=>{
     const active=c===cur;
-    return `<div class="ep-btn sp ${PILL_MAP[c]||'sxx'}${active?' sel':''}" onclick="epSetBase('${c}')">${c}</div>`;
+    const lbl=c==='Off'?'O':c;
+    return `<div class="ep-btn sp ${PILL_MAP[c]||'sxx'}${active?' sel':''}" onclick="epSetBase('${c}')">${lbl}</div>`;
   }).join('');
   // Modifier buttons — only show when a base is selected and it's not Off
   const showMods=cur&&cur!=='Off';
