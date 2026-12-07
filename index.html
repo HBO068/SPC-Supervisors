@@ -4860,21 +4860,29 @@ async function applyTeamsImport(){
   if(!confirm(msg+'\n\nProceed?')) return;
   _showUploadBusy('teams-busy',`Saving ${toWrite.length} shifts to Firestore …`);
   try{
-    const batch=db.batch();
+    // Group by UID → 1 Firestore write per employee instead of 1 per shift date
+    const byUid={};
     toWrite.forEach(item=>{
-      const ref=db.collection('shifts').doc(item.uid);
-      batch.set(ref,{[item.date]:item.code},{merge:true});
+      if(!byUid[item.uid]) byUid[item.uid]={};
+      byUid[item.uid][item.date]=item.code;
     });
-    await batch.commit();
+    const uids=Object.keys(byUid);
+    let batch=db.batch(); let ops=0;
+    for(const uid of uids){
+      batch.set(db.collection('shifts').doc(uid), byUid[uid], {merge:true});
+      ops++;
+      if(ops>=400){ await batch.commit(); batch=db.batch(); ops=0; }
+    }
+    if(ops>0) await batch.commit();
     // Refresh local SHIFTS
     toWrite.forEach(item=>{
       if(!SHIFTS[item.uid]) SHIFTS[item.uid]={};
       SHIFTS[item.uid][item.date]=item.code;
     });
     _hideUploadBusy('teams-busy');
-    toast(`✅ Saved ${toWrite.length} shifts`,'ok');
+    toast(`✅ Saved ${toWrite.length} shifts (${uids.length} employees)`,'ok');
     document.getElementById('teams-conflict-wrap').style.display='none';
-    document.getElementById('teams-noconflict-wrap').style.display='none';
+    document.getElementById('teams-save-bar').style.display='none';
     document.getElementById('teams-stats').style.display='none';
     document.getElementById('teamsFile').value='';
     _teamsQueue=[];_teamsConflicts=[];
