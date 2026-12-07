@@ -4860,6 +4860,7 @@ async function applyTeamsImport(){
   if(!confirm(msg+'\n\nProceed?')) return;
   _showUploadBusy('teams-busy',`Saving ${toWrite.length} shifts to Firestore …`);
   try{
+    if(!db) throw new Error('Firestore not initialised — please refresh and try again');
     // Group by UID → 1 Firestore write per employee instead of 1 per shift date
     const byUid={};
     toWrite.forEach(item=>{
@@ -4867,13 +4868,19 @@ async function applyTeamsImport(){
       byUid[item.uid][item.date]=item.code;
     });
     const uids=Object.keys(byUid);
+    let batchNum=0;
     let batch=db.batch(); let ops=0;
     for(const uid of uids){
       batch.set(db.collection('shifts').doc(uid), byUid[uid], {merge:true});
       ops++;
-      if(ops>=400){ await batch.commit(); batch=db.batch(); ops=0; }
+      if(ops>=400){
+        batchNum++;
+        _showUploadBusy('teams-busy',`Saving … batch ${batchNum} (${ops} employees written)`);
+        await batch.commit();
+        batch=db.batch(); ops=0;
+      }
     }
-    if(ops>0) await batch.commit();
+    if(ops>0){ await batch.commit(); }
     // Refresh local SHIFTS
     toWrite.forEach(item=>{
       if(!SHIFTS[item.uid]) SHIFTS[item.uid]={};
@@ -4886,7 +4893,12 @@ async function applyTeamsImport(){
     document.getElementById('teams-stats').style.display='none';
     document.getElementById('teamsFile').value='';
     _teamsQueue=[];_teamsConflicts=[];
-  }catch(err){_hideUploadBusy('teams-busy');toast('Save failed: '+err.message,'error');}
+  }catch(err){
+    _hideUploadBusy('teams-busy');
+    console.error('Teams save error:',err);
+    toast('Save failed: '+err.message,'error');
+    alert('Save failed:\n\n'+err.message+'\n\nCheck the browser console (F12) for details.');
+  }
 }
 
 // ══════════════════════════════════════
