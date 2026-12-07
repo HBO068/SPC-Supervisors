@@ -33,7 +33,7 @@
   --r:7px;--r2:12px;
   /* shift colours — matched to legend */
   --cM:#B8B8FF;--cA:#A8EFEF;--cN:#0070C0;--cADM:#D9D9D9;--cOff:#ffffff;
-  --cCAL:#00CC44;--cPAL:#92D050;--cEL:#FF00FF;--cSL:#FFF5CC;--cPH:#00CC44;
+  --cCAL:#00CC44;--cPAL:#1A7A1A;--cEL:#FF00FF;--cSL:#FFF5CC;--cPH:#00CC44;
   --cCP:#FFD700;--cBT:#7030A0;--cTRN:#92D050;--cCN:#C6EFCE;
   --cDL:#FF6600;--cML:#FF66CC;--cBL:#FF99CC;--cCCL:#00B0F0;
   --cABS:#FF0000;--cAA:#BFBFBF;--cSGL:#00B0A0;--cSD:#FF0000;
@@ -168,7 +168,7 @@ tbody tr:hover td{background:var(--bg3)}
 .sO{background:#fff;color:#333;border:1px solid #ddd}
 /* Leaves */
 .sCAL{background:var(--cCAL);color:#fff}
-.sPAL{background:var(--cPAL);color:#1A4A00}
+.sPAL{background:var(--cPAL);color:#fff}
 .sEL{background:var(--cEL);color:#fff;font-weight:700}
 .sSL{background:var(--cSL);color:#555}
 .sPH{background:var(--cPH);color:#fff;font-weight:900}
@@ -1566,10 +1566,10 @@ function seniorityYearsAt(hireDate, refDate){
 // Accrue days for a single calendar year (year = integer)
 // YTD Entitlement: whole months earned as of today in the given year.
 // Rule: on the 1st of a month the full month's entitlement is credited immediately.
-function calcYTDEntitlement(p, year){
+function calcYTDEntitlement(p, year, refDateOverride){
   const y = parseInt(year);
   const today = new Date();
-  const refDate = today.getFullYear()===y ? today : new Date(y,11,31);
+  const refDate = refDateOverride instanceof Date ? refDateOverride : (today.getFullYear()===y ? today : new Date(y,11,31));
   let h = p.hireDate;
   if(!h) return 0;
   if(h.toDate) h=h.toDate(); else h=new Date((h+'').includes('T')?h:h+'T00:00:00');
@@ -1586,7 +1586,7 @@ function calcYTDEntitlement(p, year){
   const firstEarned = startDay === 1 ? startMonth : startMonth + 1;
   const months = Math.max(0, endMonth - firstEarned + 1);
   const sen = seniorityYearsAt(p.hireDate, new Date(y,0,1));
-  const rate = sen >= 5 ? (22.5/12) : (21/12);
+  const rate = leaveRate(sen);
   return Math.round(months * rate * 100) / 100;
 }
 
@@ -1639,33 +1639,15 @@ function calcTaken(uid, year){
 }
 
 // Annual entitlement for selected year — prorated for hire/exit year
-// Returns actual days employee is entitled to earn in that specific year
+// Uses the same whole-month crediting rule as calcYTDEntitlement:
+//   hired on the 1st → that month counts; hired mid-month → next month onwards
 function entitlementForYear(p, year){
   const y = parseInt(year);
-  // Full-year entitlement based on seniority at Jan 1 of that year
-  const sen = seniorityYearsAt(p.hireDate, new Date(y, 0, 1));
-  const fullYear = sen >= 5 ? 22.5 : 21;
-  // For past/completed years: use calcAccruedInYear which already prorates for hire/exit date
+  // Use Dec 31 as the reference end for completed/past years, today for current year
   const today = new Date();
-  if(y < today.getFullYear()){
-    // Past year — return full prorated accrual (hire/exit already factored)
-    return Math.round(calcAccruedInYear(p, y)*100)/100;
-  }
-  // Current year — project to end of year (or exit date)
-  // Reuse calcAccruedInYear logic but end at Dec 31 not today
-  let h = p.hireDate;
-  if(!h) return fullYear;
-  if(h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T')?h:h+'T00:00:00');
-  const startOfYear = new Date(y,0,1);
-  const endOfYear = new Date(y,11,31);
-  const exitD = p.exitDate ? (p.exitDate.toDate?p.exitDate.toDate():new Date((p.exitDate+'').includes('T')?p.exitDate:p.exitDate+'T00:00:00')) : null;
-  const effectiveEnd = (exitD && exitD < endOfYear) ? exitD : endOfYear;
-  const effectiveStart = h > startOfYear ? h : startOfYear;
-  if(effectiveStart > effectiveEnd) return 0;
-  // Count full months between effectiveStart and effectiveEnd
-  const totalDays = (effectiveEnd - effectiveStart)/(1000*86400)+1;
-  const totalYearDays = (endOfYear - startOfYear)/(1000*86400)+1;
-  return Math.round(fullYear*(totalDays/totalYearDays)*100)/100;
+  const refEnd = today.getFullYear() > y ? new Date(y,11,31) : today;
+  // Delegate to calcYTDEntitlement (with Dec 31 as ref) so both columns always agree
+  return calcYTDEntitlement(p, y, refEnd);
 }
 
 // MAIN: cumulative leave calculation for a selected year
@@ -2548,7 +2530,11 @@ async function saveHistEventEdit(displayIdx){
 // YEAR TABS (roster)
 // ══════════════════════════════════════
 function renderYearTabs(){
-  const years=[2021,2022,2023,2024,2025,2026];
+  // Always include current year + next year (so from November onward next year is already available)
+  const curY = new Date().getFullYear();
+  const maxY = curY + 1; // next year always visible for forward planning
+  const years=[];
+  for(let y=2021;y<=maxY;y++) years.push(y);
   document.getElementById('year-tabs').innerHTML=years.map(y=>
     `<button class="year-tab${y===rosterYear?' active':''}" onclick="setRosterYear(${y})">${y}</button>`
   ).join('');
@@ -3047,7 +3033,7 @@ function renderLeaves(){
       <td style="font-size:11px;color:var(--text3)">${fmtDate(p.hireDate)}</td>
       <td>${statusPill(st)}</td>
       <td style="color:var(--text2);font-weight:600">${lv.prevBalance.toFixed(2)}d</td>
-      <td style="color:var(--text2)">${entit}d/yr</td>
+      <td style="color:var(--text2)">${typeof entit==='number'?entit.toFixed(2):entit}d</td>
       <td style="color:var(--text2)">${ytdEntit.toFixed(2)}d</td>
       <td style="color:var(--text2);font-weight:600">${ytdAccrued.toFixed(2)}d</td>
       <td style="color:var(--text2)">${lv.taken}d</td>
@@ -5909,7 +5895,8 @@ function hideHdrTip(){ if(_hdrTip) _hdrTip.style.display='none'; }
 // ══════════════════════════════════════
 // INIT
 // ══════════════════════════════════════
-document.getElementById('r-month').value = 'all';
+// Default to current month so the roster opens showing today's schedule
+document.getElementById('r-month').value = String(new Date().getMonth());
 renderYearTabs();
 </script>
 
