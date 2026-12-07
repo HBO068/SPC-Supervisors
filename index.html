@@ -1595,11 +1595,11 @@ function calcYTDEntitlement(p, year, refDateOverride){
     const segEnd   = effectiveEnd < monthEnd ? effectiveEnd : monthEnd;
     const daysInSeg = Math.round((segEnd - segStart)/(1000*86400)) + 1;
     if(daysInSeg <= 0) continue;
-    if(daysInSeg === daysInMonth){
-      // Full month
+    if(segStart.getDate() === 1){
+      // Started on the 1st — full month credited immediately (even if today is mid-month)
       total += rate;
     } else {
-      // Partial month — prorate by days
+      // Hired mid-month — prorate by days actually worked in that partial month
       total += rate * (daysInSeg / daysInMonth);
     }
     cursor = new Date(yr, mo+1, 1);
