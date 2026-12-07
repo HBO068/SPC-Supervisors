@@ -2628,18 +2628,21 @@ function renderRoster(){
       body+=`<td class="sc f1"><div class="emp-cell"><div class="emp-name">${p.firstName||''} ${p.lastName||''}</div><div class="emp-meta">${p.payrollId||''}</div></div></td>`;
       body+=`<td class="sc f2" style="font-family:monospace;font-size:9px;font-weight:700;color:var(--accent);text-align:center">${p.uid||''}</td>`;
       body+=`<td class="sc f3" style="font-size:9px;text-align:center">${(p.position||'').replace('Operations Planner','OPS').replace('Planning Manager','MGR').replace('Planning Supervisor','SUP').replace('Planning Capabilities Lead','PCL')}</td>`;
-      // Determine exit date for cell locking
-      let exitD=null;
-      if(p.exitDate){
-        exitD=new Date(p.exitDate+'T00:00:00');
+      // Determine hire/exit date for cell locking
+      let exitD=null, hireD=null;
+      if(p.exitDate) exitD=new Date(p.exitDate+'T00:00:00');
+      if(p.hireDate){
+        const hStr=p.hireDate.toDate?calendarDate(p.hireDate):p.hireDate;
+        if(hStr) hireD=new Date(hStr+'T00:00:00');
       }
       dates.forEach(d=>{
         const ds=dateKey(d);
         const wd=d.getDay(); const isWe=wd===0||wd===6; const isPH=!!HOLIDAYS[ds];
         const afterExit=exitD && d > exitD;
-        const cellCls=(afterExit?'locked-cell ':(isPH?'ph-cell':isWe?'we-cell':''))+(d.getDate()===1?' ms':'');
+        const beforeHire=hireD && d < hireD;
+        const cellCls=(afterExit||beforeHire?'locked-cell ':(isPH?'ph-cell':isWe?'we-cell':''))+(d.getDate()===1?' ms':'');
         const code=getShift(p,ds);
-        if(afterExit){
+        if(afterExit||beforeHire){
           body+=`<td class="${cellCls}"></td>`;
         } else {
           body+=`<td class="${cellCls}" onclick="openEP(this,'${p.uid}','${ds}')">`;
