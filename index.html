@@ -500,6 +500,10 @@ tbody tr:hover td{background:var(--bg3)}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
           Leave Tracker
         </div>
+        <div class="sb-item" id="nav-slrecord" onclick="showPage('slrecord');renderSLRecord()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+          SL Record
+        </div>
         <div class="sb-item" id="nav-cpbalance" onclick="showPage('cpbalance');renderCPBalance()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           CP Balance
@@ -994,6 +998,41 @@ tbody tr:hover td{background:var(--bg3)}
         <div id="alerts-summary-bar" style="padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);font-size:12px;flex-shrink:0"></div>
         <div class="tbl-wrap" style="padding:12px 16px">
           <div id="alerts-body"></div>
+        </div>
+      </div>
+
+      <!-- ══ SL RECORD PAGE ══ -->
+      <div class="page" id="page-slrecord">
+        <div class="page-hdr">
+          <h2>SL Record</h2>
+          <div class="filter-bar">
+            <select id="slr-year" onchange="renderSLRecord()"></select>
+            <select id="slr-filter" onchange="renderSLRecord()">
+              <option value="all">All Decisions</option>
+              <option value="pending">⚠ Pending</option>
+              <option value="paid">✓ Paid</option>
+              <option value="notpaid">✗ Not Paid</option>
+            </select>
+            <input type="text" id="slr-search" placeholder="Search employee…" oninput="renderSLRecord()" style="width:160px">
+          </div>
+        </div>
+        <div id="slr-summary-bar" style="padding:7px 16px;background:var(--bg);border-bottom:1px solid var(--border);font-size:12px;flex-shrink:0"></div>
+        <div class="tbl-wrap">
+          <table id="slr-table" style="font-size:11px">
+            <thead><tr>
+              <th style="min-width:140px">Employee</th>
+              <th>UID</th>
+              <th>Position</th>
+              <th style="text-align:center">Occ #</th>
+              <th style="text-align:center">Days</th>
+              <th style="text-align:center">Start Date</th>
+              <th style="text-align:center">End Date</th>
+              <th style="text-align:center">Total Occ in Year</th>
+              <th style="text-align:center">Decision</th>
+              <th style="text-align:center"></th>
+            </tr></thead>
+            <tbody id="slr-tbody"></tbody>
+          </table>
         </div>
       </div>
 
@@ -3014,7 +3053,11 @@ async function saveSLDecisionFromModal(paid){
     await saveSLDecision(m._uid, m._year, m._occ, paid);
     toast(`SL Occurrence #${m._occ} marked as ${paid?'Paid':'Not Paid'}`,'ok');
     closeModal('modal-sl-occ');
+    // Refresh whichever pages are open
     if(document.getElementById('page-payroll').classList.contains('active')) renderPayroll();
+    if(document.getElementById('page-alerts').classList.contains('active')) renderAlerts();
+    if(document.getElementById('page-slrecord').classList.contains('active')) renderSLRecord();
+    refreshAlertsBadge();
   }catch(e){ toast('Save failed: '+e.message,'error'); }
 }
 
@@ -5654,6 +5697,87 @@ function renderOrganigram(){
 }
 
 // ══════════════════════════════════════
+// SL RECORD
+// ══════════════════════════════════════
+(function initSLRYear(){
+  const sel=document.getElementById('slr-year');
+  if(!sel) return;
+  const cur=new Date().getFullYear();
+  for(let y=cur;y>=2019;y--){
+    const o=document.createElement('option');
+    o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
+  }
+})();
+
+function renderSLRecord(){
+  const year=(document.getElementById('slr-year')?.value||new Date().getFullYear())+'';
+  const decFilter=document.getElementById('slr-filter')?.value||'all';
+  const q=(document.getElementById('slr-search')?.value||'').toLowerCase();
+  const tbody=document.getElementById('slr-tbody');
+  const summaryBar=document.getElementById('slr-summary-bar');
+  if(!tbody) return;
+
+  let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC');
+  if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
+  list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
+
+  const rows=[];
+  let totalOccs=0,totalPaid=0,totalNotPaid=0,totalPending=0;
+
+  list.forEach(p=>{
+    const occs=calcSLOccurrences(p.uid,year);
+    if(!occs.length) return;
+    const decisions=(SL_DECISIONS[p.uid]&&SL_DECISIONS[p.uid][year])||[];
+    const name=(p.firstName||'')+' '+(p.lastName||'');
+
+    occs.forEach(occ=>{
+      const dec=decisions.find(d=>d.occ===occ.occ);
+      const isPending=dec===undefined;
+      const isPaid=dec?.paid===true;
+      const isNotPaid=dec?.paid===false;
+      totalOccs++;
+      if(isPending) totalPending++;
+      else if(isPaid) totalPaid++;
+      else totalNotPaid++;
+
+      // Apply filter
+      if(decFilter==='pending'&&!isPending) return;
+      if(decFilter==='paid'&&!isPaid) return;
+      if(decFilter==='notpaid'&&!isNotPaid) return;
+
+      let decBadge,decBg='';
+      if(isPending){
+        decBadge=`<span style="background:#FEF3C7;color:#92400E;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px">⚠ Pending</span>`;
+        decBg='background:#FFFDF0';
+      } else if(isPaid){
+        decBadge=`<span style="background:#D1FAE5;color:#166534;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px">✓ Paid</span>`;
+      } else {
+        decBadge=`<span style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:2px 8px;border-radius:10px">✗ Not Paid</span>`;
+      }
+
+      rows.push(`<tr style="${decBg}">
+        <td style="font-weight:600">${name}</td>
+        <td><span class="uid-badge">${p.uid}</span></td>
+        <td>${posBadge(p.position)}</td>
+        <td style="text-align:center;font-weight:700">#${occ.occ}</td>
+        <td style="text-align:center;font-weight:700;color:${occ.days.length>=3?'#C8303A':'var(--text)'}">${occ.days.length}</td>
+        <td style="text-align:center;font-family:monospace;font-size:10px">${occ.startDate}</td>
+        <td style="text-align:center;font-family:monospace;font-size:10px">${occ.endDate}</td>
+        <td style="text-align:center;color:${occs.length>=3?'#C8303A':'var(--text2)'};font-weight:700">${occs.length}</td>
+        <td style="text-align:center">${decBadge}</td>
+        <td style="text-align:center;padding:2px 6px"><button class="btn sm primary" onclick="showSLOccurrenceAlert('${p.uid}','${occ.startDate}')">✎ ${isPending?'Record':'Change'}</button></td>
+      </tr>`);
+    });
+  });
+
+  if(summaryBar) summaryBar.innerHTML=`<strong>${totalOccs}</strong> total SL occurrence(s) in ${year} &nbsp;·&nbsp; `+
+    `<span style="color:#166534;font-weight:600">✓ ${totalPaid} Paid</span> &nbsp;·&nbsp; `+
+    `<span style="color:#991B1B;font-weight:600">✗ ${totalNotPaid} Not Paid</span> &nbsp;·&nbsp; `+
+    `<span style="color:#92400E;font-weight:600">⚠ ${totalPending} Pending</span>`;
+
+  tbody.innerHTML=rows.join('')||`<tr><td colspan="10" style="text-align:center;padding:30px;color:var(--text3)">No SL occurrences found for ${year}</td></tr>`;
+}
+
 // CP BALANCE
 // ══════════════════════════════════════
 (function initCPYear(){
