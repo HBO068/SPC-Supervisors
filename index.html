@@ -500,6 +500,10 @@ tbody tr:hover td{background:var(--bg3)}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z"/></svg>
           Leave Tracker
         </div>
+        <div class="sb-item" id="nav-cpbalance" onclick="showPage('cpbalance');renderCPBalance()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          CP Balance
+        </div>
         <div class="sb-item" id="nav-payroll" onclick="showPage('payroll');renderPayroll()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
           Payroll
@@ -525,6 +529,10 @@ tbody tr:hover td{background:var(--bg3)}
       </div>
       <div class="sb-section">
         <div class="sb-lbl">System</div>
+        <div class="sb-item" id="nav-alerts" onclick="showPage('alerts');renderAlerts()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span id="alerts-nav-label">Alerts</span>
+        </div>
         <div class="sb-item" id="nav-dataquality" onclick="showPage('dataquality');renderDataQuality()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
           Data Quality Check
@@ -932,6 +940,60 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Organigram</h2>
         </div>
         <div id="org-chart" style="padding:20px;overflow:auto"></div>
+      </div>
+
+      <!-- ══ CP BALANCE PAGE ══ -->
+      <div class="page" id="page-cpbalance">
+        <div class="page-hdr">
+          <h2>CP Balance</h2>
+          <div class="filter-bar">
+            <select id="cp-year" onchange="renderCPBalance()"></select>
+            <select id="cp-status" onchange="renderCPBalance()">
+              <option value="active">Active only</option>
+              <option value="all">All Employees</option>
+            </select>
+            <input type="text" id="cp-search" placeholder="Search…" oninput="renderCPBalance()" style="width:140px">
+          </div>
+        </div>
+        <div style="font-size:11px;color:var(--text3);padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0">
+          <strong>/C</strong> = compensatory days earned by working extra (each /C modifier = +1 day) · <strong>CP Taken</strong> = compensatory days used · <strong>Balance</strong> = Opening + Earned − Taken · Balance carries forward each year.
+        </div>
+        <div class="tbl-wrap">
+          <table id="cp-table">
+            <thead><tr>
+              <th>Name</th>
+              <th>UID</th>
+              <th>Position</th>
+              <th style="text-align:center" title="Balance carried from previous year (opening balance set in employee profile)">Opening Balance</th>
+              <th style="text-align:center" title="Number of /C shifts in selected year">/C Earned</th>
+              <th style="text-align:center" title="CP shifts taken in selected year">CP Taken</th>
+              <th style="text-align:center;font-weight:700" title="Opening + Earned − Taken">Balance</th>
+              <th style="width:52px"></th>
+            </tr></thead>
+            <tbody id="cp-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ ALERTS PAGE ══ -->
+      <div class="page" id="page-alerts">
+        <div class="page-hdr">
+          <h2>Alerts</h2>
+          <div class="filter-bar">
+            <select id="alerts-year" onchange="renderAlerts()"></select>
+            <select id="alerts-type" onchange="renderAlerts()">
+              <option value="all">All Types</option>
+              <option value="sl">SL — No Decision</option>
+              <option value="off">OFF Cycle Violations</option>
+              <option value="cp">CP Balance Negative</option>
+            </select>
+            <button class="btn sm" onclick="renderAlerts()">↻ Refresh</button>
+          </div>
+        </div>
+        <div id="alerts-summary-bar" style="padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);font-size:12px;flex-shrink:0"></div>
+        <div class="tbl-wrap" style="padding:12px 16px">
+          <div id="alerts-body"></div>
+        </div>
       </div>
 
       <!-- ══ DATA QUALITY CHECK PAGE ══ -->
@@ -2671,7 +2733,19 @@ function cellPill(code, uid, ds){
   }
   const base0=code.split('/')[0];
   const label = base0==='Off' ? 'O' : base0;
-  return `<span class="sp ${baseCls}${modClass}">${label}</span>${badge}`;
+  // SL: add occurrence tooltip
+  let titleAttr='';
+  if(base0==='SL' && uid && ds){
+    const year=ds.substring(0,4);
+    const occs=calcSLOccurrences(uid,year);
+    const myOcc=occs.find(o=>o.days.includes(ds));
+    if(myOcc){
+      const dec=(SL_DECISIONS[uid]&&SL_DECISIONS[uid][year]||[]).find(d=>d.occ===myOcc.occ);
+      const paidLabel=dec===undefined?'⚠ No decision':dec.paid?'✓ Paid':'✗ Not Paid';
+      titleAttr=` title="SL Occurrence #${myOcc.occ} of ${occs.length} in ${year} · ${myOcc.days.length} day(s) · ${paidLabel}"`;
+    }
+  }
+  return `<span class="sp ${baseCls}${modClass}"${titleAttr}>${label}</span>${badge}`;
 }
 
 function renderRoster(){
@@ -5579,6 +5653,239 @@ function renderOrganigram(){
 }
 
 // ══════════════════════════════════════
+// CP BALANCE
+// ══════════════════════════════════════
+(function initCPYear(){
+  const sel=document.getElementById('cp-year');
+  if(!sel) return;
+  const cur=new Date().getFullYear();
+  for(let y=cur;y>=2019;y--){
+    const o=document.createElement('option');
+    o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
+  }
+})();
+
+function renderCPBalance(){
+  const year=parseInt(document.getElementById('cp-year')?.value||new Date().getFullYear());
+  const stFilter=document.getElementById('cp-status')?.value||'active';
+  const q=(document.getElementById('cp-search')?.value||'').toLowerCase();
+  const tbody=document.getElementById('cp-tbody');
+  if(!tbody) return;
+
+  let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC');
+  if(stFilter==='active') list=list.filter(p=>(p.status||'active')==='active');
+  if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
+  list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
+
+  const rows=list.map(p=>{
+    const sh=SHIFTS[p.uid]||{};
+    let cEarned=0, cpTaken=0;
+    for(const [dk,code] of Object.entries(sh)){
+      if(!dk.startsWith(year+'-')) continue;
+      const mods=code.split('/').slice(1);
+      if(mods.includes('C')) cEarned++;
+      if(code.split('/')[0]==='CP') cpTaken++;
+    }
+    // Opening balance = field on planner profile (openingBalance), or 0
+    const opening=parseFloat(p.openingBalance||0);
+    const balance=opening+cEarned-cpTaken;
+    const balColor=balance<0?'#C8303A':balance===0?'var(--text2)':'#166534';
+    const name=(p.firstName||'')+' '+(p.lastName||'');
+    return `<tr>
+      <td style="font-weight:600">${name}</td>
+      <td><span class="uid-badge">${p.uid}</span></td>
+      <td>${posBadge(p.position)}</td>
+      <td style="text-align:center;color:var(--text2)">${opening>0?'+'+opening:opening}</td>
+      <td style="text-align:center;color:#166534;font-weight:600">${cEarned>0?'+'+cEarned:'—'}</td>
+      <td style="text-align:center;color:${cpTaken>0?'#C8303A':'var(--text2)'}">${cpTaken>0?'-'+cpTaken:'—'}</td>
+      <td style="text-align:center;font-weight:700;font-size:13px;color:${balColor}">${balance>0?'+':''}${balance}</td>
+      <td style="text-align:center;padding:2px 4px">
+        ${balance<0?`<span style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px">⚠ Deficit</span>`:''}
+      </td>
+    </tr>`;
+  });
+  tbody.innerHTML=rows.join('')||`<tr><td colspan="8" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
+}
+
+// ALERTS
+// ══════════════════════════════════════
+(function initAlertsYear(){
+  const sel=document.getElementById('alerts-year');
+  if(!sel) return;
+  const cur=new Date().getFullYear();
+  for(let y=cur;y>=2019;y--){
+    const o=document.createElement('option');
+    o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
+  }
+})();
+
+function renderAlerts(){
+  const year=parseInt(document.getElementById('alerts-year')?.value||new Date().getFullYear());
+  const typeFilter=document.getElementById('alerts-type')?.value||'all';
+  const body=document.getElementById('alerts-body');
+  const summaryBar=document.getElementById('alerts-summary-bar');
+  if(!body) return;
+
+  const workCodes=['M','A','N','ADM'];
+  const leaveCodes=['CAL','EL','PAL','PH','ML','DL','SGL','BL','CP','SL'];
+  const allAlerts=[];
+
+  PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&(p.status||'active')==='active').forEach(p=>{
+    const sh=SHIFTS[p.uid]||{};
+    const name=(p.firstName||'')+' '+(p.lastName||'');
+
+    // ── SL with no Paid/Not Paid decision ──
+    if(typeFilter==='all'||typeFilter==='sl'){
+      const occs=calcSLOccurrences(p.uid,year+'');
+      const decisions=(SL_DECISIONS[p.uid]&&SL_DECISIONS[p.uid][year+''])||[];
+      occs.forEach(occ=>{
+        const dec=decisions.find(d=>d.occ===occ.occ);
+        if(!dec){
+          allAlerts.push({
+            type:'sl', severity:'warn',
+            uid:p.uid, name,
+            title:`SL Occurrence #${occ.occ} — No decision recorded`,
+            detail:`${occ.days.length} day(s) · ${occ.startDate}${occ.days.length>1?' → '+occ.endDate:''}`,
+            action:`<button class="btn sm primary" onclick="showSLOccurrenceAlert('${p.uid}','${occ.startDate}')">Record Decision</button>`
+          });
+        }
+      });
+    }
+
+    // ── OFF cycle violations ──
+    if(typeFilter==='all'||typeFilter==='off'){
+      const yearDates=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
+      let workStreak=0, lastWorkEnd='';
+      for(let i=0;i<yearDates.length;i++){
+        const dk=yearDates[i];
+        const base=sh[dk].split('/')[0];
+        if(workCodes.includes(base)){
+          workStreak++;
+          lastWorkEnd=dk;
+        } else if(base==='OFF'){
+          if(workStreak>0){
+            const expectedOff=workStreak<=3?1:workStreak<=6?2:3;
+            // Count consecutive OFFs starting here
+            let offCount=1;
+            while(i+offCount<yearDates.length && sh[yearDates[i+offCount]]?.split('/')[0]==='OFF') offCount++;
+            if(offCount<expectedOff){
+              allAlerts.push({
+                type:'off', severity:'error',
+                uid:p.uid, name,
+                title:`OFF cycle issue on ${dk}`,
+                detail:`Worked ${workStreak} day(s) → needs ${expectedOff} OFF(s), found ${offCount}`,
+                action:''
+              });
+            }
+            workStreak=0;
+            i+=offCount-1; // skip counted OFFs
+          }
+        } else if(leaveCodes.includes(base)){
+          // leave doesn't break streak
+        } else {
+          workStreak=0;
+        }
+      }
+    }
+
+    // ── CP negative balance ──
+    if(typeFilter==='all'||typeFilter==='cp'){
+      let cEarned=0, cpTaken=0;
+      for(const [dk,code] of Object.entries(sh)){
+        if(!dk.startsWith(year+'-')) continue;
+        if(code.split('/').slice(1).includes('C')) cEarned++;
+        if(code.split('/')[0]==='CP') cpTaken++;
+      }
+      const opening=parseFloat(p.openingBalance||0);
+      const balance=opening+cEarned-cpTaken;
+      if(balance<0){
+        allAlerts.push({
+          type:'cp', severity:'error',
+          uid:p.uid, name,
+          title:`CP Balance is negative (${balance})`,
+          detail:`Opening: ${opening} · Earned: +${cEarned} · Taken: -${cpTaken}`,
+          action:`<button class="btn sm" onclick="showPage('cpbalance');renderCPBalance()">View CP Tab</button>`
+        });
+      }
+    }
+  });
+
+  // Update sidebar badge
+  const navLabel=document.getElementById('alerts-nav-label');
+  if(navLabel) navLabel.innerHTML=`Alerts${allAlerts.length>0?` <span style="background:#C8303A;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:3px">${allAlerts.length}</span>`:''}`;
+
+  // Summary bar
+  const slCount=allAlerts.filter(a=>a.type==='sl').length;
+  const offCount=allAlerts.filter(a=>a.type==='off').length;
+  const cpCount=allAlerts.filter(a=>a.type==='cp').length;
+  if(summaryBar) summaryBar.innerHTML=allAlerts.length===0
+    ?`<span style="color:#166534;font-weight:600">✓ No alerts for ${year}</span>`
+    :`<strong style="color:#C8303A">${allAlerts.length} alert(s)</strong> in ${year} &nbsp;·&nbsp; `+
+     (slCount?`<span style="color:#92400E">⚠ ${slCount} SL without decision</span> &nbsp;·&nbsp; `:'')+
+     (offCount?`<span style="color:#C8303A">✗ ${offCount} OFF violations</span> &nbsp;·&nbsp; `:'')+
+     (cpCount?`<span style="color:#C8303A">✗ ${cpCount} CP deficit</span>`:'');
+
+  if(!allAlerts.length){
+    body.innerHTML=`<div style="text-align:center;padding:48px 20px;color:var(--text3)">
+      <div style="font-size:32px;margin-bottom:12px">✓</div>
+      <div style="font-size:14px;font-weight:600;color:#166534">No alerts for ${year}</div>
+      <div style="font-size:12px;margin-top:4px">All SL occurrences have decisions, OFF cycles look correct, no CP deficits.</div>
+    </div>`;
+    return;
+  }
+
+  // Group by employee
+  const byEmp={};
+  allAlerts.forEach(a=>{
+    if(!byEmp[a.uid]) byEmp[a.uid]={name:a.name,uid:a.uid,items:[]};
+    byEmp[a.uid].items.push(a);
+  });
+
+  const typeColors={sl:{bg:'#FEF3C7',border:'#F59E0B',icon:'⚠',label:'SL Decision'},off:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'OFF Cycle'},cp:{bg:'#FEE2E2',border:'#EF4444',icon:'✗',label:'CP Deficit'}};
+
+  body.innerHTML=Object.values(byEmp).map(emp=>`
+    <div style="margin-bottom:14px;border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <div style="background:var(--navy);color:#fff;padding:8px 14px;display:flex;align-items:center;gap:10px">
+        <span class="uid-badge" style="background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.2)">${emp.uid}</span>
+        <strong style="font-size:12px">${emp.name}</strong>
+        <span style="margin-left:auto;font-size:11px;opacity:.6">${emp.items.length} alert(s)</span>
+      </div>
+      ${emp.items.map(a=>{
+        const c=typeColors[a.type]||{bg:'#F9FAFB',border:'#9CA3AF',icon:'•',label:'Alert'};
+        return `<div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:${c.bg};border-left:3px solid ${c.border};border-bottom:1px solid var(--border)">
+          <span style="font-size:16px">${c.icon}</span>
+          <div style="flex:1">
+            <div style="font-size:11px;font-weight:700;margin-bottom:2px">${a.title}</div>
+            <div style="font-size:10px;color:var(--text2)">${a.detail}</div>
+          </div>
+          <span style="font-size:9px;background:${c.border};color:#fff;padding:2px 7px;border-radius:4px;font-weight:700">${c.label}</span>
+          ${a.action?`<div>${a.action}</div>`:''}
+        </div>`;
+      }).join('')}
+    </div>`).join('');
+}
+
+// Auto-refresh alert badge when data loads
+function refreshAlertsBadge(){
+  const year=new Date().getFullYear();
+  let count=0;
+  PLANNERS.filter(p=>(p.status||'active')==='active'&&p.position!=='Head of COE'&&p.position!=='Head of SPC').forEach(p=>{
+    const occs=calcSLOccurrences(p.uid,year+'');
+    const decisions=(SL_DECISIONS[p.uid]&&SL_DECISIONS[p.uid][year+''])||[];
+    count+=occs.filter(o=>!decisions.find(d=>d.occ===o.occ)).length;
+    const sh=SHIFTS[p.uid]||{};
+    let cEarned=0,cpTaken=0;
+    Object.entries(sh).forEach(([dk,code])=>{
+      if(!dk.startsWith(year+'-')) return;
+      if(code.split('/').slice(1).includes('C')) cEarned++;
+      if(code.split('/')[0]==='CP') cpTaken++;
+    });
+    if((parseFloat(p.openingBalance||0)+cEarned-cpTaken)<0) count++;
+  });
+  const navLabel=document.getElementById('alerts-nav-label');
+  if(navLabel) navLabel.innerHTML=`Alerts${count>0?` <span style="background:#C8303A;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:3px">${count}</span>`:''}`;
+}
+
 // DATA QUALITY CHECK
 // ══════════════════════════════════════
 (function initDQYear(){
