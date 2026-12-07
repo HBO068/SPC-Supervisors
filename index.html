@@ -4673,9 +4673,32 @@ async function _processTeamsFiles(files){
   document.getElementById('teams-busy').style.display='block';
   document.getElementById('teams-busy').textContent=`Parsing ${files.length} file(s)…`;
 
-  // Build email→planner map (also check by name as fallback)
+  // Build lookup maps: email → planner, full-name → planner, email-derived-name → planner
   const byEmail={};
-  PLANNERS.forEach(p=>{ if(p.email) byEmail[p.email.toLowerCase().trim()]=p; });
+  const byFullName={};
+  const byEmailName={}; // derived from email local part e.g. "kaoutar.ritouni" → planner
+  PLANNERS.forEach(p=>{
+    if(p.email) byEmail[p.email.toLowerCase().trim()]=p;
+    const fn=((p.firstName||'')+(p.lastName||'')).toLowerCase().replace(/[\s\-'\.]/g,'');
+    if(fn) byFullName[fn]=p;
+    if(p.email){
+      // e.g. "kaoutar.ritouni@apmterminals.com" → "kaoutar ritouni" → normalise
+      const local=p.email.split('@')[0].toLowerCase().replace(/[\.\-_]/g,' ');
+      byEmailName[local.replace(/\s/g,'')]=p;
+    }
+  });
+  function _findPlanner(email, nameInFile){
+    if(byEmail[email]) return byEmail[email];
+    // Try matching by name from file: "Kaoutar Ritouni" → "kaoutar ritouni" → strip spaces
+    if(nameInFile){
+      const nk=nameInFile.toLowerCase().replace(/[\s\-'\.]/g,'');
+      if(byFullName[nk]) return byFullName[nk];
+    }
+    // Try matching by email local part as name
+    const local=email.split('@')[0].replace(/[\.\-_]/g,'');
+    if(byEmailName[local]) return byEmailName[local];
+    return null;
+  }
 
   for(const f of files){
     if(_teamsLoadedFiles.includes(f.name)){
@@ -4703,7 +4726,7 @@ async function _processTeamsFiles(files){
         const dateStr=_parseTeamsDate(rawDate);
         if(!dateStr) return;
 
-        const planner=byEmail[email];
+        const planner=_findPlanner(email, name);
         if(!planner){
           if(!_teamsUnknownEmails[email]) _teamsUnknownEmails[email]={name,count:0};
           _teamsUnknownEmails[email].count++;
