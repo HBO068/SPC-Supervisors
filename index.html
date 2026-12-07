@@ -1567,10 +1567,34 @@ function calcTaken(uid, year){
   return n;
 }
 
-// Annual entitlement label for selected year (based on seniority at start of that year)
+// Annual entitlement for selected year — prorated for hire/exit year
+// Returns actual days employee is entitled to earn in that specific year
 function entitlementForYear(p, year){
-  const sen = seniorityYearsAt(p.hireDate, new Date(parseInt(year), 0, 1));
-  return sen >= 5 ? 22.5 : 21;
+  const y = parseInt(year);
+  // Full-year entitlement based on seniority at Jan 1 of that year
+  const sen = seniorityYearsAt(p.hireDate, new Date(y, 0, 1));
+  const fullYear = sen >= 5 ? 22.5 : 21;
+  // For past/completed years: use calcAccruedInYear which already prorates for hire/exit date
+  const today = new Date();
+  if(y < today.getFullYear()){
+    // Past year — return full prorated accrual (hire/exit already factored)
+    return Math.round(calcAccruedInYear(p, y)*100)/100;
+  }
+  // Current year — project to end of year (or exit date)
+  // Reuse calcAccruedInYear logic but end at Dec 31 not today
+  let h = p.hireDate;
+  if(!h) return fullYear;
+  if(h.toDate) h = h.toDate(); else h = new Date((h+'').includes('T')?h:h+'T00:00:00');
+  const startOfYear = new Date(y,0,1);
+  const endOfYear = new Date(y,11,31);
+  const exitD = p.exitDate ? (p.exitDate.toDate?p.exitDate.toDate():new Date((p.exitDate+'').includes('T')?p.exitDate:p.exitDate+'T00:00:00')) : null;
+  const effectiveEnd = (exitD && exitD < endOfYear) ? exitD : endOfYear;
+  const effectiveStart = h > startOfYear ? h : startOfYear;
+  if(effectiveStart > effectiveEnd) return 0;
+  // Count full months between effectiveStart and effectiveEnd
+  const totalDays = (effectiveEnd - effectiveStart)/(1000*86400)+1;
+  const totalYearDays = (endOfYear - startOfYear)/(1000*86400)+1;
+  return Math.round(fullYear*(totalDays/totalYearDays)*100)/100;
 }
 
 // MAIN: cumulative leave calculation for a selected year
@@ -4719,32 +4743,54 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
     const byUid={};
     PLANNERS.forEach(p=>{ if(p.uid) byUid[p.uid.toString().trim()]=p; });
 
-    // Build UID map directly from sheet col 1 (rows 4+) using raw values
+    // Build UID map directly from sheet using raw values
     const ws2=wb.Sheets[sheetName];
     const rowsRaw=XLSX.utils.sheet_to_json(ws2,{header:1,defval:null,raw:true});
 
-    // Auto-detect DATE_START: scan header row (index 3) for first date-like value
-    // Dates can be numeric serials (raw:true) or Date objects
-    const headerRaw=rowsRaw[3]||[];
+    // Auto-detect header row: find the row containing 'UID' in col 1
+    let HEADER_ROW=3; // fallback
+    for(let r=0;r<Math.min(8,rowsRaw.length);r++){
+      const row=rowsRaw[r];
+      if(row && row[1]!==null && row[1]!==undefined && row[1].toString().trim()==='UID'){ HEADER_ROW=r; break; }
+    }
+    const DATA_START=HEADER_ROW+1;
+
+    // Auto-detect DATE_START: scan header row for first date-like value (serial or Date)
+    const headerRaw=rowsRaw[HEADER_ROW]||[];
     let DATE_START=6; // fallback
     for(let c=5;c<headerRaw.length;c++){
       const h=headerRaw[c];
       if(h===null||h===undefined) continue;
-      if(typeof h==='number' && h>40000 && h<60000){ DATE_START=c; break; } // Excel date serial
+      if(typeof h==='number' && h>40000 && h<60000){ DATE_START=c; break; }
       if(h instanceof Date){ DATE_START=c; break; }
     }
+    // Also check the row ABOVE header — some files put dates one row higher
+    if(HEADER_ROW>0){
+      const rowAbove=rowsRaw[HEADER_ROW-1]||[];
+      let altStart=null;
+      for(let c=5;c<rowAbove.length;c++){
+        const h=rowAbove[c];
+        if(h===null||h===undefined) continue;
+        if(typeof h==='number' && h>40000 && h<60000){ altStart=c; break; }
+        if(h instanceof Date){ altStart=c; break; }
+      }
+      // Use row above if it has more date columns
+      if(altStart!==null){
+        const countAbove=rowAbove.slice(altStart).filter(h=>h!==null&&h!==undefined&&(typeof h==='number'&&h>40000||h instanceof Date)).length;
+        const countHeader=headerRaw.slice(DATE_START).filter(h=>h!==null&&h!==undefined&&(typeof h==='number'&&h>40000||h instanceof Date)).length;
+        if(countAbove>=countHeader){ DATE_START=altStart; HEADER_ROW=HEADER_ROW-1; }
+      }
+    }
 
-    // Build date column list from raw sheet header
+    // Build date column list from detected header row
+    const usedHeaderRow=rowsRaw[HEADER_ROW]||[];
     const dateColsRaw=[];
-    for(let c=DATE_START;c<headerRaw.length;c++){
-      const h=headerRaw[c];
+    for(let c=DATE_START;c<usedHeaderRow.length;c++){
+      const h=usedHeaderRow[c];
       if(h===null||h===undefined||h==='') continue;
       let dateStr='';
       if(typeof h==='number'){
-        try{
-          const d=XLSX.SSF.parse_date_code(h);
-          dateStr=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`;
-        }catch(e){}
+        try{ const d=XLSX.SSF.parse_date_code(h); dateStr=`${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; }catch(e){}
       } else if(h instanceof Date){
         dateStr=calendarDate(h);
       } else {
@@ -4752,30 +4798,17 @@ async function _parseHistoryAsync(arrayBuffer, busyEl){
       }
       if(dateStr) dateColsRaw.push({col:c,date:dateStr});
     }
+    const useCols=dateColsRaw;
 
-    const finalDateCols=dateColsRaw;
-
-    // Also parse cellDates version for cross-check
-    const headerRow=rows[3]||[];
-    const dateCols=[];
-    for(let c=DATE_START;c<headerRow.length;c++){
-      const h=headerRow[c];
-      if(h===null||h===undefined||h==='') continue;
-      const dateStr=_parseHistDate(h);
-      if(dateStr) dateCols.push({col:c,date:dateStr});
-    }
-    // Use whichever gave more dates
-    const useCols=finalDateCols.length>=dateCols.length?finalDateCols:dateCols;
-
-    const totalRows=rowsRaw.length-4;
-    updateBusy(`Processing ${totalRows} employees across ${useCols.length} dates… (dates start col ${DATE_START})`, 30);
+    const totalRows=rowsRaw.length-DATA_START;
+    updateBusy(`Processing ${totalRows} employees across ${useCols.length} dates… (header row ${HEADER_ROW}, dates col ${DATE_START})`, 30);
     await _yield();
 
     let matched=0, skipped=0;
     const toProcess=[];
     const CHUNK=10;
 
-    for(let r=4;r<rowsRaw.length;r++){
+    for(let r=DATA_START;r<rowsRaw.length;r++){
       const row=rowsRaw[r];
       // UID is col 1 — trim whitespace
       const uid=(row[1]===null||row[1]===undefined)?'':row[1].toString().trim();
