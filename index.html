@@ -508,6 +508,10 @@ tbody tr:hover td{background:var(--bg3)}
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
           CP Balance
         </div>
+        <div class="sb-item" id="nav-workhours" onclick="showPage('workhours');renderWorkingHours()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          Working Hours
+        </div>
         <div class="sb-item" id="nav-payroll" onclick="showPage('payroll');renderPayroll()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
           Payroll
@@ -934,6 +938,23 @@ tbody tr:hover td{background:var(--bg3)}
               <th style="width:80px">CP Balance</th>
             </tr></thead>
             <tbody id="payroll-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ══ WORKING HOURS PAGE ══ -->
+      <div class="page" id="page-workhours">
+        <div class="page-hdr">
+          <h2>Working Hours</h2>
+          <div class="filter-bar">
+            <select id="wh-year" onchange="renderWorkingHours()"></select>
+            <input type="text" id="wh-search" placeholder="Search employee…" oninput="renderWorkingHours()" style="width:160px">
+          </div>
+        </div>
+        <div class="tbl-wrap" style="overflow-x:auto">
+          <table id="wh-table" style="min-width:1200px;border-collapse:collapse;font-size:12px">
+            <thead id="wh-thead"></thead>
+            <tbody id="wh-tbody"></tbody>
           </table>
         </div>
       </div>
@@ -5625,6 +5646,139 @@ function renderPayroll(){
     </tr>`;
   });
   tbody.innerHTML=rows.join('')||`<tr><td colspan="14" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`;
+}
+
+// ══════════════════════════════════════
+// WORKING HOURS
+// ══════════════════════════════════════
+(function initWorkingHoursYear(){
+  const sel=document.getElementById('wh-year');
+  if(!sel) return;
+  const cur=new Date().getFullYear();
+  for(let y=cur;y>=2019;y--){
+    const o=document.createElement('option');
+    o.value=y; o.textContent=y; sel.appendChild(o);
+  }
+})();
+
+function renderWorkingHours(){
+  const year=parseInt(document.getElementById('wh-year')?.value||new Date().getFullYear());
+  const q=(document.getElementById('wh-search')?.value||'').toLowerCase();
+  const thead=document.getElementById('wh-thead');
+  const tbody=document.getElementById('wh-tbody');
+  if(!thead||!tbody) return;
+
+  // Build 12 payroll periods for the year (period m = m-18 → (m+1)-17)
+  const periods=[];
+  const monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  for(let m=1;m<=12;m++){
+    const fromMonth=m; // 1-indexed
+    const toMonth=m===12?1:m+1;
+    const toYear=m===12?year+1:year;
+    const from=new Date(year,fromMonth-1,18);
+    const to=new Date(toYear,toMonth-1,17);
+    periods.push({
+      label:`${monthNames[m-1]}18→${monthNames[toMonth-1]}17`,
+      from,to,m
+    });
+  }
+
+  // Build header
+  thead.innerHTML=`<tr>
+    <th style="min-width:120px;text-align:left;padding:6px 8px;position:sticky;left:0;background:var(--bg2);z-index:2">Employee</th>
+    <th style="min-width:70px;text-align:left;padding:6px 8px;position:sticky;left:120px;background:var(--bg2);z-index:2">UID</th>
+    ${periods.map(p=>`<th style="min-width:90px;text-align:center;padding:4px 6px;font-size:11px;white-space:nowrap">${p.label}</th>`).join('')}
+    <th style="min-width:80px;text-align:center;padding:6px 8px;background:var(--bg2)">Total Hrs</th>
+  </tr>
+  <tr style="font-size:10px;color:var(--text3);background:var(--bg1)">
+    <th style="padding:3px 8px;position:sticky;left:0;background:var(--bg1);z-index:2"></th>
+    <th style="padding:3px 8px;position:sticky;left:120px;background:var(--bg1);z-index:2"></th>
+    ${periods.map(p=>{
+      // Count holidays in this period
+      const phDays=[];
+      for(const dk of Object.keys(HOLIDAYS)){
+        const d=new Date(dk+'T00:00:00');
+        if(d>=p.from&&d<=p.to) phDays.push(HOLIDAYS[dk]);
+      }
+      return `<th style="padding:3px 6px;text-align:center;color:${phDays.length?'#C8303A':'var(--text3)'}">
+        ${phDays.length?`${phDays.length} PH`:'—'}
+      </th>`;
+    }).join('')}
+    <th style="padding:3px 8px;background:var(--bg1)"></th>
+  </tr>`;
+
+  // Filter employees (active + not head roles, with hire-date filter)
+  const workCodes=['M','A','N','ADM'];
+  let list=PLANNERS.filter(p=>{
+    const st=p.status||'active';
+    if(st===''||st==='inactive') return false;
+    if(p.position==='Head of COE'||p.position==='Head of SPC') return false;
+    if(p.hireDate){const hy=parseInt((p.hireDate||'').substring(0,4));if(hy>year) return false;}
+    return true;
+  });
+
+  // Search filter
+  if(q) list=list.filter(p=>{
+    const name=`${p.firstName||''} ${p.lastName||''}`.toLowerCase();
+    return name.includes(q)||(p.uid||'').toLowerCase().includes(q);
+  });
+
+  list.sort((a,b)=>{
+    const na=`${a.firstName||''} ${a.lastName||''}`;
+    const nb=`${b.firstName||''} ${b.lastName||''}`;
+    return na.localeCompare(nb);
+  });
+
+  // Build period totals row (sum across all employees)
+  const periodTotals=periods.map(()=>0);
+  let grandTotalAll=0;
+
+  const rows=list.map(p=>{
+    const sh=SHIFTS[p.uid]||{};
+    let grandTotal=0;
+    const cells=periods.map((period,pi)=>{
+      let workDays=0;
+      const phInPeriod=[];
+      // Check employee's PH shifts
+      for(const [dk,code] of Object.entries(sh)){
+        const d=new Date(dk+'T00:00:00');
+        if(d<period.from||d>period.to) continue;
+        const base=code.split('/')[0];
+        if(workCodes.includes(base)) workDays++;
+        if(base==='PH'){
+          const phName=HOLIDAYS[dk]||'Public Holiday';
+          phInPeriod.push(phName);
+        }
+      }
+      const hrs=(workDays*8.5);
+      grandTotal+=hrs;
+      periodTotals[pi]+=hrs;
+      const tooltip=phInPeriod.length?` title="PH: ${phInPeriod.join(', ')}"` : '';
+      const phBadge=phInPeriod.length?`<div style="font-size:9px;color:#C8303A;margin-top:1px">${phInPeriod.length}PH</div>`:'';
+      return `<td style="text-align:center;padding:4px 6px;border-left:1px solid var(--border)"${tooltip}>
+        <div style="font-weight:600">${hrs>0?hrs.toFixed(1):'—'}</div>
+        ${phBadge}
+      </td>`;
+    });
+    grandTotalAll+=grandTotal;
+    return `<tr>
+      <td style="padding:5px 8px;font-weight:600;position:sticky;left:0;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
+      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:120px;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.uid}</td>
+      ${cells.join('')}
+      <td style="text-align:center;padding:5px 8px;font-weight:700;background:var(--bg1);border-left:2px solid var(--border)">${grandTotal>0?grandTotal.toFixed(1):'—'}</td>
+    </tr>`;
+  });
+
+  // Totals footer row
+  const footerCells=periodTotals.map(t=>`<td style="text-align:center;padding:5px 6px;font-weight:700;border-left:1px solid var(--border);background:var(--bg1)">${t>0?t.toFixed(1):'—'}</td>`).join('');
+
+  tbody.innerHTML=(rows.length?rows.join(''):`<tr><td colspan="${2+periods.length+1}" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`)
+    +`<tr style="background:var(--bg1);border-top:2px solid var(--border)">
+      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:1">TOTAL</td>
+      <td style="position:sticky;left:120px;background:var(--bg1);z-index:1"></td>
+      ${footerCells}
+      <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);background:var(--bg0)">${grandTotalAll>0?grandTotalAll.toFixed(1):'—'}</td>
+    </tr>`;
 }
 
 // ══════════════════════════════════════
