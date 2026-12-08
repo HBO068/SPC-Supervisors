@@ -677,6 +677,16 @@ tbody tr:hover td{background:var(--bg3)}
               <option value="11">Nov (Oct 18 → Nov 17)</option>
               <option value="12">Dec (Nov 18 → Dec 17)</option>
             </select>
+            <select id="r-shift-filter" onchange="renderRoster()" title="Filter by Shift Team">
+              <option value="">All Shifts</option>
+              <option value="A">Shift A</option>
+              <option value="B">Shift B</option>
+              <option value="C">Shift C</option>
+              <option value="D">Shift D</option>
+            </select>
+            <select id="r-pool-filter" onchange="renderRoster()" title="Filter by Pool">
+              <option value="">All Pools</option>
+            </select>
             <input type="text" id="r-search" placeholder="Search…" oninput="renderRoster()" style="width:130px">
             <select id="r-status" onchange="renderRoster()">
               <option value="active">Active only</option>
@@ -874,6 +884,7 @@ tbody tr:hover td{background:var(--bg3)}
           <div class="upload-tab active" id="tttab-turnaround" onclick="switchTTTab('turnaround')">📊 FTE Turnaround</div>
           <div class="upload-tab" id="tttab-required" onclick="switchTTTab('required')">🧮 FTE Required Analysis</div>
           <div class="upload-tab" id="tttab-dashboard" onclick="switchTTTab('dashboard')">📈 Dashboard</div>
+          <div class="upload-tab" id="tttab-distribution" onclick="switchTTTab('distribution')">👥 Distribution &amp; Assignment</div>
         </div>
         <div style="padding:16px 20px;flex:1;overflow-y:auto" id="tt-body">
           <div style="text-align:center;padding:60px;color:var(--text3)">Loading…</div>
@@ -1116,6 +1127,11 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Interviews &amp; Hiring Records</h2>
           <button class="btn primary sm" onclick="openHiringModal()">+ Add Candidate</button>
         </div>
+        <!-- Pool Hiring Need Dashboard -->
+        <div id="pool-hiring-dashboard" style="margin:0 0 18px 0;display:none">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3);margin-bottom:8px">📊 Hiring Need by Pool</div>
+          <div id="pool-hiring-cards" style="display:flex;gap:10px;flex-wrap:wrap"></div>
+        </div>
         <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:18px">
           <button class="htab active" id="htab-ops" onclick="switchHiringTab('ops')">OPS Planners</button>
           <button class="htab" id="htab-intern" onclick="switchHiringTab('intern')">Interns</button>
@@ -1226,6 +1242,13 @@ tbody tr:hover td{background:var(--bg3)}
               </select>
               <span style="font-size:11px;color:var(--text3)">Select the year to configure public holidays</span>
             </div>
+          </div>
+          <!-- Pools & Terminals -->
+          <div class="settings-card">
+            <h3>🗂️ Pools &amp; Terminal Assignment</h3>
+            <p style="font-size:11px;color:var(--text3);margin-bottom:14px">Define pools and assign terminals from FTE Turnaround. These pools are used in the FTE Distribution &amp; Assignment tab and in Roster filters.</p>
+            <div id="pools-list" style="margin-bottom:12px"></div>
+            <button class="btn sm primary" onclick="openAddPool()">+ Add Pool</button>
           </div>
           <!-- Public Holidays -->
           <div class="settings-card">
@@ -1342,7 +1365,7 @@ tbody tr:hover td{background:var(--bg3)}
       </div>
       <div class="fl">
         <label class="lbl">Position</label>
-        <select id="f-pos">
+        <select id="f-pos" onchange="_populateReportsTo(editingUID||null,'')">
           <option>Operations Planner</option>
           <option>Planning Supervisor</option>
           <option>Planning Capabilities Lead</option>
@@ -1394,6 +1417,16 @@ tbody tr:hover td{background:var(--bg3)}
         <label class="lbl">Reports To</label>
         <select id="f-reportsto">
           <option value="">— None —</option>
+        </select>
+      </div>
+      <div class="fl">
+        <label class="lbl">Shift Team</label>
+        <select id="f-shift">
+          <option value="">— Not assigned —</option>
+          <option value="A">Shift A</option>
+          <option value="B">Shift B</option>
+          <option value="C">Shift C</option>
+          <option value="D">Shift D</option>
         </select>
       </div>
       <div class="fl">
@@ -1562,7 +1595,59 @@ tbody tr:hover td{background:var(--bg3)}
   </div>
 </div>
 
-<div class="mbg" id="modal-bulk-people"><div class="modal" style="width:min(1100px,96vw);max-height:92vh"><h3>Upload Employee List</h3><div class="subtle">Review before saving. Position starts as Other until Employee History is completed.</div><div id="bulk-summary" class="bulk-summary"></div><div style="overflow:auto;max-height:55vh"><table><thead><tr><th>Row</th><th>Payroll ID</th><th>UID</th><th>First Name</th><th>Last Name</th><th>Hiring Date</th><th>Status / Decision</th></tr></thead><tbody id="bulk-people-body"></tbody></table></div><div class="ma"><button class="btn" onclick="closeModal('modal-bulk-people')">Cancel</button><button class="btn primary" id="bulk-confirm-btn" onclick="confirmPeopleUpload()">Confirm Upload to Firebase</button></div></div></div><div class="toast" id="toast"></div>
+<div class="mbg" id="modal-bulk-people"><div class="modal" style="width:min(1100px,96vw);max-height:92vh"><h3>Upload Employee List</h3><div class="subtle">Review before saving. Position starts as Other until Employee History is completed.</div><div id="bulk-summary" class="bulk-summary"></div><div style="overflow:auto;max-height:55vh"><table><thead><tr><th>Row</th><th>Payroll ID</th><th>UID</th><th>First Name</th><th>Last Name</th><th>Hiring Date</th><th>Status / Decision</th></tr></thead><tbody id="bulk-people-body"></tbody></table></div><div class="ma"><button class="btn" onclick="closeModal('modal-bulk-people')">Cancel</button><button class="btn primary" id="bulk-confirm-btn" onclick="confirmPeopleUpload()">Confirm Upload to Firebase</button></div></div></div><!-- Pool Modal -->
+<div class="mbg" id="modal-pool">
+  <div class="modal" style="width:460px">
+    <h3>🗂️ Pool</h3>
+    <div class="fl">
+      <label class="lbl">Pool Name</label>
+      <input id="pool-modal-name" class="inp" placeholder="e.g. Pool A" style="width:100%">
+    </div>
+    <div class="fl" style="margin-top:10px">
+      <label class="lbl">Color</label>
+      <input id="pool-modal-color" type="color" value="#0F4C81" style="height:34px;width:60px;border:none;background:none;cursor:pointer;padding:0">
+    </div>
+    <div class="fl" style="margin-top:10px">
+      <label class="lbl">Terminals (from FTE Turnaround)</label>
+      <div id="pool-modal-terminals" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;max-height:160px;overflow-y:auto;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg1)"></div>
+    </div>
+    <div class="ma" style="margin-top:16px">
+      <button class="btn" onclick="closeModal('modal-pool')">Cancel</button>
+      <button class="btn primary" onclick="savePoolModal()">Save Pool</button>
+    </div>
+  </div>
+</div>
+
+<!-- Assignment Modal -->
+<div class="mbg" id="modal-assign">
+  <div class="modal" style="width:460px">
+    <h3>🗂️ Terminal Assignment</h3>
+    <div style="font-size:12px;font-weight:600;color:var(--accent);margin-bottom:12px" id="assign-modal-name"></div>
+    <div class="fl">
+      <label class="lbl">Pool</label>
+      <select id="assign-pool" class="inp" style="width:100%">
+        <option value="">— Select Pool —</option>
+      </select>
+    </div>
+    <div class="fl" style="margin-top:10px">
+      <label class="lbl">Role in Pool</label>
+      <select id="assign-role" class="inp" style="width:100%">
+        <option value="main">Main</option>
+        <option value="support">Support</option>
+      </select>
+    </div>
+    <div class="fl" style="margin-top:10px">
+      <label class="lbl">Terminals Covered</label>
+      <div id="assign-terminals" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;max-height:140px;overflow-y:auto;padding:6px;border:1px solid var(--border);border-radius:6px;background:var(--bg1)"></div>
+    </div>
+    <div class="ma" style="margin-top:16px">
+      <button class="btn" onclick="closeModal('modal-assign')">Cancel</button>
+      <button class="btn primary" onclick="saveAssignModal()">Save Assignment</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
 
 <script>
 // ══════════════════════════════════════
@@ -1598,6 +1683,11 @@ let promoteUID  = null;
 let _dl = null;
 (async()=>{ try{ _dl = await window.claude?.use?.('downloads')??null; }catch(e){} })();
 
+// ── Pools & Assignments state ──
+let POOLS = [];          // [{id, name, color, terminals:[]}]
+let ASSIGNMENTS = {};    // uid → {shiftTeam, poolId, role:'main'|'support', terminals:[]}
+
+
 // ══════════════════════════════════════
 // AUTH
 // ══════════════════════════════════════
@@ -1630,8 +1720,35 @@ document.getElementById('l-pass').addEventListener('keydown', e=>{ if(e.key==='E
 // LOAD
 // ══════════════════════════════════════
 async function loadAll(){
-  await Promise.all([loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions()]);
+  await Promise.all([loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions(), loadPools(), loadAssignments()]);
   renderAll();
+}
+async function loadPools(){
+  const doc = await db.collection('settings').doc('pools').get().catch(()=>({exists:false}));
+  POOLS = doc.exists ? (doc.data().list||[]) : [];
+  renderPoolFilter();
+}
+async function loadAssignments(){
+  const s = await db.collection('assignments').get().catch(()=>({docs:[]}));
+  ASSIGNMENTS = {};
+  s.docs.forEach(d=>{ ASSIGNMENTS[d.id]=d.data(); });
+}
+async function savePools(){
+  await db.collection('settings').doc('pools').set({list:POOLS}).catch(e=>toast('Pool save failed: '+e.message,'err'));
+  renderPoolFilter();
+  renderSettingsPools();
+  if(currentTTTab==='distribution') renderFTEDistribution();
+}
+async function saveAssignment(uid, data){
+  ASSIGNMENTS[uid]=data;
+  await db.collection('assignments').doc(uid).set(data).catch(e=>toast('Assignment save failed: '+e.message,'err'));
+}
+function renderPoolFilter(){
+  const sel = document.getElementById('r-pool-filter');
+  if(!sel) return;
+  const cur = sel.value;
+  sel.innerHTML='<option value="">All Pools</option>';
+  POOLS.forEach(p=>{ const o=document.createElement('option'); o.value=p.id; o.textContent=p.name; if(p.id===cur) o.selected=true; sel.appendChild(o); });
 }
 async function loadPlanners(){
   const s = await db.collection('planners').orderBy('order','asc').get().catch(()=>db.collection('planners').get());
@@ -1654,8 +1771,275 @@ function renderAll(){
   renderRoster();
   renderYearTabs();
   renderSettingsHolidays();
+  renderSettingsPools();
   renderLeaves();
   renderTurnaround();
+}
+
+// ── Shift helper: supervisor uses own field, planner inherits from supervisor ──
+function getEmployeeShift(p){
+  if(!p) return '';
+  if(p.shiftTeam) return p.shiftTeam;
+  // Planner: check supervisor's shiftTeam
+  if(p.reportsTo){
+    const sup = PLANNERS.find(x=>x.uid===p.reportsTo);
+    if(sup && sup.shiftTeam) return sup.shiftTeam;
+  }
+  return '';
+}
+
+// ── Pool badge for roster name cell ──
+function poolBadge(uid){
+  const asgn = ASSIGNMENTS[uid];
+  if(!asgn||!asgn.poolId) return '';
+  const pool = POOLS.find(p=>p.id===asgn.poolId);
+  if(!pool) return '';
+  const roleColor = asgn.role==='main' ? '#166534' : '#92400E';
+  const roleLbl   = asgn.role==='main' ? 'Main' : 'Sup';
+  return `<span style="font-size:8px;padding:1px 4px;border-radius:3px;background:${pool.color||'#334155'};color:#fff;margin-left:3px">${pool.name}</span><span style="font-size:8px;color:${roleColor};margin-left:2px">${roleLbl}</span>`;
+}
+
+// ══════════════════════════════════════
+// SETTINGS — POOLS & TERMINALS
+// ══════════════════════════════════════
+function renderSettingsPools(){
+  const el = document.getElementById('pools-list');
+  if(!el) return;
+  if(!POOLS.length){ el.innerHTML='<p style="color:var(--text3);font-size:12px">No pools defined yet.</p>'; return; }
+  el.innerHTML = POOLS.map((pool,i)=>{
+    const terms = (pool.terminals||[]).join(', ') || '<span style="color:var(--text3)">No terminals assigned</span>';
+    return `<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px">
+      <div style="width:12px;height:12px;border-radius:3px;background:${pool.color||'#334155'};flex-shrink:0"></div>
+      <div style="flex:1">
+        <div style="font-weight:700;font-size:13px">${pool.name}</div>
+        <div style="font-size:10px;color:var(--text3);margin-top:2px">Terminals: ${terms}</div>
+      </div>
+      <button class="btn sm" onclick="openEditPool(${i})">✏️ Edit</button>
+      <button class="btn sm danger" onclick="deletePool(${i})">🗑</button>
+    </div>`;
+  }).join('');
+}
+
+let _editPoolIdx = -1;
+function openAddPool(){ _editPoolIdx=-1; openPoolModal({name:'',color:'#0F4C81',terminals:[]}); }
+function openEditPool(i){ _editPoolIdx=i; openPoolModal(POOLS[i]); }
+function openPoolModal(pool){
+  // Build terminal list from FTE_DATA
+  const availTerminals = (FTE_DATA.terminals||[]).filter(t=>t&&t!=='_SUP_');
+  const selTerms = new Set(pool.terminals||[]);
+  document.getElementById('pool-modal-name').value = pool.name||'';
+  document.getElementById('pool-modal-color').value = pool.color||'#0F4C81';
+  const tw = document.getElementById('pool-modal-terminals');
+  tw.innerHTML = availTerminals.length
+    ? availTerminals.map(t=>`<label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+        <input type="checkbox" value="${t}" ${selTerms.has(t)?'checked':''}>
+        ${t}
+      </label>`).join('')
+    : '<span style="color:var(--text3);font-size:11px">No terminals in FTE Turnaround yet. Add terminals there first.</span>';
+  openModal('modal-pool');
+}
+async function savePoolModal(){
+  const name = document.getElementById('pool-modal-name').value.trim();
+  if(!name){ toast('Pool name required','err'); return; }
+  const color = document.getElementById('pool-modal-color').value;
+  const terminals = Array.from(document.querySelectorAll('#pool-modal-terminals input[type=checkbox]:checked')).map(c=>c.value);
+  const pool = { id: _editPoolIdx>=0 ? POOLS[_editPoolIdx].id : 'pool_'+Date.now(), name, color, terminals };
+  if(_editPoolIdx>=0) POOLS[_editPoolIdx]=pool; else POOLS.push(pool);
+  await savePools();
+  closeModal('modal-pool');
+  toast('Pool saved ✓');
+}
+async function deletePool(i){
+  if(!confirm('Delete pool "'+POOLS[i].name+'"? Assignments to this pool will be unlinked.')) return;
+  POOLS.splice(i,1);
+  await savePools();
+  toast('Pool deleted');
+}
+
+// ══════════════════════════════════════
+// FTE DISTRIBUTION & ASSIGNMENT
+// ══════════════════════════════════════
+function renderFTEDistribution(){
+  const body = document.getElementById('tt-body');
+  if(!body) return;
+
+  // Active-only checkbox (inside the tab; default true on first render)
+  const activeOnly = document.getElementById('da-active-only')?.checked ?? true;
+  // Supervisors + Planners only
+  const sups   = PLANNERS.filter(p=>(p.position==='Planning Supervisor'||p.position==='Planning Manager'||p.position==='Planning Capabilities Lead')&&(!activeOnly||(p.status||'active')==='active'));
+  const planners = PLANNERS.filter(p=>p.position==='Operations Planner'&&(!activeOnly||(p.status||'active')==='active'));
+  const all    = [...sups, ...planners];
+
+  // ── SECTION 1: Shift Assignment ──
+  const shifts = ['A','B','C','D'];
+  const shiftRows = shifts.map(sh=>{
+    const members = all.filter(p=>getEmployeeShift(p)===sh);
+    const supMembers = members.filter(p=>p.position!=='Operations Planner');
+    const planMembers = members.filter(p=>p.position==='Operations Planner');
+    if(!members.length) return '';
+    return `<tr>
+      <td style="font-weight:700;padding:6px 10px;white-space:nowrap">Shift ${sh}</td>
+      <td style="padding:6px 10px;color:var(--text3);font-size:11px">${supMembers.map(p=>`<span style="background:var(--bg2);border-radius:4px;padding:2px 6px;margin:1px;display:inline-block">${p.firstName} ${p.lastName}</span>`).join('')||'—'}</td>
+      <td style="padding:6px 10px;font-size:11px">${planMembers.map(p=>`<span style="background:var(--bg2);border-radius:4px;padding:2px 6px;margin:1px;display:inline-block">${p.firstName} ${p.lastName}</span>`).join('')||'—'}</td>
+      <td style="padding:6px 10px;text-align:center;color:var(--text3)">${members.length}</td>
+    </tr>`;
+  }).join('');
+
+  // Unassigned
+  const unassigned = all.filter(p=>!getEmployeeShift(p));
+  const unassignedRow = unassigned.length ? `<tr style="background:rgba(220,38,38,.06)">
+    <td style="padding:6px 10px;font-weight:700;color:#C8303A">Unassigned</td>
+    <td colspan="2" style="padding:6px 10px;font-size:11px">${unassigned.map(p=>`<span style="background:#FEE2E2;color:#991B1B;border-radius:4px;padding:2px 6px;margin:1px;display:inline-block">${p.firstName} ${p.lastName}</span>`).join('')}</td>
+    <td style="padding:6px 10px;text-align:center;color:#C8303A">${unassigned.length}</td>
+  </tr>` : '';
+
+  // ── SECTION 2: Terminal Assignment ──
+  const termRows = planners.map(p=>{
+    const asgn = ASSIGNMENTS[p.uid]||{};
+    const pool = POOLS.find(x=>x.id===asgn.poolId);
+    const roleColor = asgn.role==='main'?'#166534':'#92400E';
+    const statusDot = (p.status||'active')==='active'
+      ? '<span style="color:#22c55e;font-size:9px">●</span>'
+      : '<span style="color:#C8303A;font-size:9px">●</span>';
+    return `<tr>
+      <td style="padding:5px 10px;font-weight:600">${statusDot} ${p.firstName} ${p.lastName}</td>
+      <td style="padding:5px 10px;font-family:monospace;font-size:10px;color:var(--accent)">${p.uid}</td>
+      <td style="padding:5px 10px;font-size:10px;color:var(--text3)">${getEmployeeShift(p)||'—'}</td>
+      <td style="padding:5px 10px">
+        ${pool ? `<span style="background:${pool.color||'#334155'};color:#fff;border-radius:4px;padding:2px 7px;font-size:11px">${pool.name}</span>` : '<span style="color:var(--text3);font-size:11px">—</span>'}
+      </td>
+      <td style="padding:5px 10px">
+        ${asgn.role ? `<span style="color:${roleColor};font-weight:700;font-size:11px">${asgn.role==='main'?'Main':'Support'}</span>` : '<span style="color:var(--text3);font-size:11px">—</span>'}
+      </td>
+      <td style="padding:5px 10px;font-size:10px;color:var(--text2)">${(asgn.terminals||[]).join(', ')||'—'}</td>
+      <td style="padding:5px 10px"><button class="btn sm" onclick="openAssignModal('${p.uid}')">✏️ Assign</button></td>
+    </tr>`;
+  }).join('');
+
+  // ── SECTION 3: Pool Resignation Rate ──
+  const poolStats = POOLS.map(pool=>{
+    const assigned = PLANNERS.filter(p=>{ const a=ASSIGNMENTS[p.uid]; return a&&a.poolId===pool.id; });
+    const resigned = assigned.filter(p=>(p.status||'active')!=='active');
+    const rate = assigned.length ? Math.round(resigned.length/assigned.length*100) : 0;
+    const barColor = rate>=30?'#C8303A':rate>=15?'#F59E0B':'#22c55e';
+    return `<div style="background:var(--bg2);border-radius:8px;padding:12px 14px;min-width:160px;flex:1">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+        <span style="width:10px;height:10px;border-radius:3px;background:${pool.color||'#334155'};display:inline-block"></span>
+        <span style="font-weight:700;font-size:12px">${pool.name}</span>
+      </div>
+      <div style="font-size:22px;font-weight:700;color:${barColor}">${rate}%</div>
+      <div style="font-size:10px;color:var(--text3)">${resigned.length} resigned / ${assigned.length} total</div>
+    </div>`;
+  }).join('');
+
+  body.innerHTML = `
+    <div style="margin-bottom:20px">
+      <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">👥 Shift Assignment</div>
+      <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:linear-gradient(180deg,#062A2E,#041E21)">
+            <th style="padding:8px 10px;text-align:left;font-size:11px;white-space:nowrap">Shift</th>
+            <th style="padding:8px 10px;text-align:left;font-size:11px">Supervisors / Managers</th>
+            <th style="padding:8px 10px;text-align:left;font-size:11px">Planners</th>
+            <th style="padding:8px 10px;text-align:center;font-size:11px">Total</th>
+          </tr></thead>
+          <tbody>${shiftRows}${unassignedRow}</tbody>
+        </table>
+      </div>
+    </div>
+
+    ${POOLS.length ? `<div style="margin-bottom:20px">
+      <div style="font-size:13px;font-weight:700;color:var(--accent);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${poolStats||'<span style="color:var(--text3);font-size:12px">No assignments yet</span>'}</div>
+    </div>` : ''}
+
+    <div>
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="font-size:13px;font-weight:700;color:var(--accent);text-transform:uppercase;letter-spacing:.06em">🗂️ Terminal Assignment (Planners)</div>
+        <label style="font-size:11px;color:var(--text3)"><input type="checkbox" id="da-active-only" checked onchange="renderFTEDistribution()"> Active only</label>
+      </div>
+      ${POOLS.length===0?'<p style="color:var(--text3);font-size:12px">Define pools in Settings → Pools &amp; Terminals first.</p>':''}
+      <div style="overflow-x:auto;border-radius:8px;border:1px solid var(--border)">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr style="background:linear-gradient(180deg,#062A2E,#041E21)">
+            <th style="padding:8px 10px;text-align:left;font-size:11px">Planner</th>
+            <th style="padding:8px 10px;text-align:left;font-size:11px">UID</th>
+            <th style="padding:8px 10px;text-align:center;font-size:11px">Shift</th>
+            <th style="padding:8px 10px;text-align:left;font-size:11px">Pool</th>
+            <th style="padding:8px 10px;text-align:center;font-size:11px">Role</th>
+            <th style="padding:8px 10px;text-align:left;font-size:11px">Terminals Covered</th>
+            <th style="padding:8px 10px;text-align:center;font-size:11px">Action</th>
+          </tr></thead>
+          <tbody>${termRows||'<tr><td colspan="7" style="text-align:center;padding:20px;color:var(--text3)">No planners found</td></tr>'}</tbody>
+        </table>
+      </div>
+    </div>`;
+}
+
+// ── Assignment modal ──
+let _assignUID = '';
+function openAssignModal(uid){
+  _assignUID = uid;
+  const p = PLANNERS.find(x=>x.uid===uid);
+  const asgn = ASSIGNMENTS[uid]||{};
+  document.getElementById('assign-modal-name').textContent = p ? `${p.firstName} ${p.lastName} (${uid})` : uid;
+  // Populate pool options
+  const poolSel = document.getElementById('assign-pool');
+  poolSel.innerHTML = '<option value="">— Select Pool —</option>';
+  POOLS.forEach(pool=>{ const o=document.createElement('option'); o.value=pool.id; o.textContent=pool.name; if(pool.id===asgn.poolId) o.selected=true; poolSel.appendChild(o); });
+  document.getElementById('assign-role').value = asgn.role||'main';
+  _renderAssignTerminals(asgn.poolId, asgn.terminals||[]);
+  poolSel.onchange = function(){ _renderAssignTerminals(this.value,[]); };
+  openModal('modal-assign');
+}
+function _renderAssignTerminals(poolId, selected){
+  const pool = POOLS.find(p=>p.id===poolId);
+  const tw = document.getElementById('assign-terminals');
+  const selSet = new Set(selected);
+  tw.innerHTML = pool && pool.terminals.length
+    ? pool.terminals.map(t=>`<label style="display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer">
+        <input type="checkbox" value="${t}" ${selSet.has(t)?'checked':''}> ${t}
+      </label>`).join('')
+    : '<span style="color:var(--text3);font-size:11px">Select a pool first</span>';
+}
+async function saveAssignModal(){
+  const poolId   = document.getElementById('assign-pool').value;
+  const role     = document.getElementById('assign-role').value;
+  const terminals = Array.from(document.querySelectorAll('#assign-terminals input[type=checkbox]:checked')).map(c=>c.value);
+  await saveAssignment(_assignUID, {poolId, role, terminals});
+  closeModal('modal-assign');
+  toast('Assignment saved ✓');
+  if(currentTTTab==='distribution') renderFTEDistribution();
+}
+
+// ── Hiring need dashboard ──
+function renderHiringNeedDashboard(){
+  const wrap = document.getElementById('pool-hiring-dashboard');
+  const cards = document.getElementById('pool-hiring-cards');
+  if(!wrap||!cards) return;
+  if(!POOLS.length){ wrap.style.display='none'; return; }
+  wrap.style.display='block';
+  const y = new Date().getFullYear();
+  cards.innerHTML = POOLS.map(pool=>{
+    // FTE target = sum of terminal FTE needs for current year (average monthly or latest month)
+    const terms = pool.terminals||[];
+    const yearNeeds = (FTE_DATA.needs||{})[String(y)]||{};
+    let target = 0;
+    terms.forEach(t=>{ const tNeeds=yearNeeds[t]||{}; const vals=Object.values(tNeeds).map(Number).filter(n=>!isNaN(n)); if(vals.length) target+=Math.max(...vals); });
+    // Active headcount in this pool
+    const active = PLANNERS.filter(p=>{ const a=ASSIGNMENTS[p.uid]; return a&&a.poolId===pool.id&&(p.status||'active')==='active'; }).length;
+    const gap = target - active;
+    const gapColor = gap>0?'#C8303A':gap<0?'#F59E0B':'#22c55e';
+    const gapLabel = gap>0?`+${gap} needed`:gap<0?`${Math.abs(gap)} over`:'✓ Staffed';
+    return `<div style="background:var(--bg2);border-radius:8px;padding:12px 14px;min-width:150px;flex:1;border:1px solid ${gap>0?'rgba(220,38,38,.3)':gap<0?'rgba(245,158,11,.3)':'rgba(34,197,94,.2)'}">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:6px">
+        <span style="width:10px;height:10px;border-radius:3px;background:${pool.color||'#334155'};display:inline-block"></span>
+        <span style="font-weight:700;font-size:12px">${pool.name}</span>
+      </div>
+      <div style="font-size:20px;font-weight:700;color:${gapColor}">${gapLabel}</div>
+      <div style="font-size:10px;color:var(--text3);margin-top:2px">${active} active / ${target||'—'} target FTE</div>
+    </div>`;
+  }).join('');
 }
 
 // ══════════════════════════════════════
@@ -2040,6 +2424,36 @@ function renderPlanners(){
   }).join('');
 }
 
+// ── Reports-To filtered by position ──
+// Planner → active Supervisors & PCL only
+// Supervisor / PCL → active Managers only
+// Others → no restriction (all active)
+function _populateReportsTo(excludeUid, selectedUid){
+  const pos = document.getElementById('f-pos')?.value || '';
+  let allowed;
+  if(pos === 'Operations Planner'){
+    allowed = new Set(['Planning Supervisor','Planning Capabilities Lead']);
+  } else if(pos === 'Planning Supervisor' || pos === 'Planning Capabilities Lead'){
+    allowed = new Set(['Planning Manager']);
+  } else {
+    allowed = null; // no restriction for managers / others
+  }
+  const rs = document.getElementById('f-reportsto');
+  if(!rs) return;
+  rs.innerHTML = '<option value="">— None —</option>';
+  PLANNERS
+    .filter(x => x.uid && x.uid !== excludeUid && (x.status||'active') === 'active'
+      && (!allowed || allowed.has(x.position)))
+    .sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')))
+    .forEach(x => {
+      const o = document.createElement('option');
+      o.value = x.uid;
+      o.textContent = `${x.firstName||''} ${x.lastName||''} (${x.uid})`;
+      if(x.uid === selectedUid) o.selected = true;
+      rs.appendChild(o);
+    });
+}
+
 function openAddPlanner(){
   editingUID=null;
   document.getElementById('modal-planner-title').textContent='➕ Add Employee';
@@ -2055,14 +2469,8 @@ function openAddPlanner(){
   document.getElementById('f-bal2019').value='';
   document.getElementById('f-bal2020').value='';
   _updateBalanceFields('');
-  // populate reports-to
-  const rs=document.getElementById('f-reportsto');
-  rs.innerHTML='<option value="">— None —</option>';
-  PLANNERS.filter(p=>(p.status||'active')==='active').forEach(p=>{
-    const o=document.createElement('option');
-    o.value=p.uid; o.textContent=`${p.firstName||''} ${p.lastName||''} (${p.uid})`;
-    rs.appendChild(o);
-  });
+  // populate reports-to based on position
+  _populateReportsTo(null, '');
   openModal('modal-planner');
 }
 
@@ -2088,18 +2496,12 @@ function editPlanner(uid){
   document.getElementById('f-contract').value = p.contractType||'CDI';
   document.getElementById('f-joblevel').value = p.jobLevel||'';
   document.getElementById('f-schedtype').value= p.schedType||'shift';
+  document.getElementById('f-shift').value    = p.shiftTeam||'';
   document.getElementById('f-bal2019').value  = p.bal2019!=null ? p.bal2019 : '';
   document.getElementById('f-bal2020').value  = p.bal2020!=null ? p.bal2020 : '';
   _updateBalanceFields(p.hireDate);
-  // populate reports-to
-  const rs=document.getElementById('f-reportsto');
-  rs.innerHTML='<option value="">— None —</option>';
-  PLANNERS.filter(x=>x.uid!==uid&&(x.status||'active')==='active').forEach(x=>{
-    const o=document.createElement('option');
-    o.value=x.uid; o.textContent=`${x.firstName||''} ${x.lastName||''} (${x.uid})`;
-    if(x.uid===p.reportsTo) o.selected=true;
-    rs.appendChild(o);
-  });
+  // populate reports-to based on position
+  _populateReportsTo(uid, p.reportsTo||'');
   openModal('modal-planner');
 }
 
@@ -2127,6 +2529,7 @@ async function savePlanner(){
     address:        document.getElementById('f-address').value.trim(),
     jobLevel:       document.getElementById('f-joblevel').value,
     reportsTo:      document.getElementById('f-reportsto').value,
+    shiftTeam:      document.getElementById('f-shift').value,
     schedType:      document.getElementById('f-schedtype').value,
     bal2019:        obVal2019!=='' ? parseFloat(obVal2019) : 0,
     bal2020:        obVal2020!=='' ? parseFloat(obVal2020) : 0,
@@ -2850,6 +3253,8 @@ function renderRoster(){
   const sel  = rawSel === 'all' ? NaN : parseInt(rawSel);
   const q    = (document.getElementById('r-search').value||'').toLowerCase();
   const stFil= document.getElementById('r-status').value;
+  const shiftFil = document.getElementById('r-shift-filter')?.value||'';
+  const poolFil  = document.getElementById('r-pool-filter')?.value||'';
   const y    = rosterYear;
 
   // Build list of dates
@@ -2883,6 +3288,17 @@ function renderRoster(){
     if(p.position==='Head of COE'||p.position==='Head of SPC') return false;
     const matchQ  = !q || ((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q);
     if(!matchQ) return false;
+    // Shift filter — independent
+    if(shiftFil){
+      // Supervisor: use their own shiftTeam. Planner: use supervisor's shiftTeam or own override
+      const empShift = getEmployeeShift(p);
+      if(empShift !== shiftFil) return false;
+    }
+    // Pool filter — independent
+    if(poolFil){
+      const asgn = ASSIGNMENTS[p.uid];
+      if(!asgn || asgn.poolId !== poolFil) return false;
+    }
     if(stFil==='active' && pst!=='active'){
       // For exited employees: include only if their exit month >= viewed month range
       if(!p.exitDate) return false;
@@ -2966,7 +3382,7 @@ function renderRoster(){
       const rowNum = planners.indexOf(p)+1;
       body+=`<tr>`;
       body+=`<td class="sc f0" style="font-size:9px;color:var(--text3);text-align:center">${rowNum}</td>`;
-      body+=`<td class="sc f1"><div class="emp-cell"><div class="emp-name">${p.firstName||''} ${p.lastName||''}</div><div class="emp-meta">${p.payrollId||''}</div></div></td>`;
+      body+=`<td class="sc f1"><div class="emp-cell"><div class="emp-name">${p.firstName||''} ${p.lastName||''}${poolBadge(p.uid)}</div><div class="emp-meta">${p.payrollId||''}</div></div></td>`;
       body+=`<td class="sc f2" style="font-family:monospace;font-size:9px;font-weight:700;color:var(--accent);text-align:center">${p.uid||''}</td>`;
       body+=`<td class="sc f3" style="font-size:9px;text-align:center">${(p.position||'').replace('Operations Planner','OPS').replace('Planning Manager','MGR').replace('Planning Supervisor','SUP').replace('Planning Capabilities Lead','PCL')}</td>`;
       // Determine hire/exit date for cell locking
@@ -4076,7 +4492,7 @@ let currentTTTab = 'turnaround';
 async function switchTTTab(tab){
   await flushFirebaseWrites();
   currentTTTab = tab;
-  ['turnaround','required','dashboard'].forEach(t=>{
+  ['turnaround','required','dashboard','distribution'].forEach(t=>{
     document.getElementById('tttab-'+t)?.classList.toggle('active', t===tab);
   });
   const addBtn=document.getElementById('btn-add-terminal');
@@ -4086,9 +4502,10 @@ async function switchTTTab(tab){
   if(addBtn)  addBtn.style.display  = tab==='turnaround'?'':'none';
   if(cfBtn)   cfBtn.style.display   = tab==='required'?'':'none';
   if(saveBtn) saveBtn.style.display = tab==='required'?'':'none';
-  if(yearSel) yearSel.style.display = tab==='dashboard'?'none':'';
+  if(yearSel) yearSel.style.display = (tab==='dashboard'||tab==='distribution')?'none':'';
   if(tab==='turnaround') renderTurnaround();
   else if(tab==='required'){ FTE_REQ_DATA._loaded=false; renderFTERequired(); }
+  else if(tab==='distribution') renderFTEDistribution();
   else renderFTEDashboard();
 }
 
@@ -6689,6 +7106,7 @@ function switchHiringTab(tab){
 
 async function renderHiring(){
   await loadHiringRecords();
+  renderHiringNeedDashboard();
   renderHiringTable();
 }
 
@@ -7248,7 +7666,7 @@ function finalMatches(p){
   if(FINAL_EMP_FILTER==='mgr') return activeP()&&p.position==='Planning Manager';
   return true;
 }
-function finalEditById(id){const p=PLANNERS.find(x=>x._id===id);if(!p)return;if(p.uid){editPlanner(p.uid);return}editingUID='__DOC__'+id;document.getElementById('modal-planner-title').textContent=`Edit — ${p.firstName||''} ${p.lastName||''}`;document.getElementById('btn-save-planner').textContent='Save Changes';const v=(i,x)=>{const e=document.getElementById(i);if(e)e.value=x??''};v('f-payid',p.payrollId);v('f-uid','');v('f-first',p.firstName);v('f-last',p.lastName);v('f-pos',p.position||'Other');v('f-contract',p.contractType||'CDI');v('f-email',p.email);v('f-phone',p.phone);v('f-cin',p.cin);v('f-teams',p.teamsName);v('f-address',p.address);v('f-joblevel',p.jobLevel);v('f-schedtype',p.schedType||'shift');v('f-hire',finalDs(p.hireDate));v('f-bal2019',p.bal2019??'');v('f-bal2020',p.bal2020??'');const rs=document.getElementById('f-reportsto');rs.innerHTML='<option value="">— None —</option>';PLANNERS.filter(x=>x._id!==id&&(x.status||'active')==='active'&&x.uid).forEach(x=>{const o=document.createElement('option');o.value=x.uid;o.textContent=`${x.firstName||''} ${x.lastName||''} (${x.uid})`;if(x.uid===p.reportsTo)o.selected=true;rs.appendChild(o)});openModal('modal-planner')}
+function finalEditById(id){const p=PLANNERS.find(x=>x._id===id);if(!p)return;if(p.uid){editPlanner(p.uid);return}editingUID='__DOC__'+id;document.getElementById('modal-planner-title').textContent=`Edit — ${p.firstName||''} ${p.lastName||''}`;document.getElementById('btn-save-planner').textContent='Save Changes';const v=(i,x)=>{const e=document.getElementById(i);if(e)e.value=x??''};v('f-payid',p.payrollId);v('f-uid','');v('f-first',p.firstName);v('f-last',p.lastName);v('f-pos',p.position||'Other');v('f-contract',p.contractType||'CDI');v('f-email',p.email);v('f-phone',p.phone);v('f-cin',p.cin);v('f-teams',p.teamsName);v('f-address',p.address);v('f-joblevel',p.jobLevel);v('f-schedtype',p.schedType||'shift');v('f-hire',finalDs(p.hireDate));v('f-bal2019',p.bal2019??'');v('f-bal2020',p.bal2020??'');_populateReportsTo(null, p.reportsTo||'');openModal('modal-planner')}
 const _finalSave=savePlanner;
 savePlanner=async function(){if(editingUID&&editingUID.startsWith('__DOC__')){const id=editingUID.slice(7),p=PLANNERS.find(x=>x._id===id);if(!p)return;const uid=document.getElementById('f-uid').value.trim().toUpperCase(),pay=document.getElementById('f-payid').value.trim(),hd=document.getElementById('f-hire').value;if(!uid){toast('UID is missing — enter the UID first','err');return}if(PLANNERS.find(x=>x._id!==id&&String(x.uid||'').toUpperCase()===uid)){toast('UID '+uid+' already exists','err');return}if(pay&&PLANNERS.find(x=>x._id!==id&&String(x.payrollId||'')===pay)){toast('Payroll ID '+pay+' already exists','err');return}const tc=z=>z.replace(/\S+/g,w=>w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()),history=Array.isArray(p.history)?[...p.history]:[];let he=history.find(e=>e.type==='hired');if(hd){if(he)he.date=hd;else history.unshift({type:'hired',date:hd,position:p.position||'Other',notes:'History created during migration',recordedAt:new Date().toISOString()})}const newPos=document.getElementById('f-pos').value||'Other';
 const data={uid,payrollId:pay,firstName:tc(document.getElementById('f-first').value.trim()),lastName:tc(document.getElementById('f-last').value.trim()),position:newPos,contractType:document.getElementById('f-contract').value,email:document.getElementById('f-email').value.trim(),phone:document.getElementById('f-phone').value.trim(),cin:document.getElementById('f-cin').value.trim(),teamsName:document.getElementById('f-teams').value.trim(),address:document.getElementById('f-address').value.trim(),jobLevel:document.getElementById('f-joblevel').value,reportsTo:document.getElementById('f-reportsto').value,schedType:document.getElementById('f-schedtype').value,status:'active',history,updatedAt:new Date().toISOString()};
