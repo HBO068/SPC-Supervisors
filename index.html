@@ -510,7 +510,7 @@ tbody tr:hover td{background:var(--bg3)}
         </div>
         <div class="sb-item" id="nav-workhours" onclick="showPage('workhours');renderWorkingHours()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
-          Working Hours
+          Holiday Working Hours
         </div>
         <div class="sb-item" id="nav-payroll" onclick="showPage('payroll');renderPayroll()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
@@ -904,18 +904,18 @@ tbody tr:hover td{background:var(--bg3)}
               <option value="period">Payroll Period (18→17)</option>
             </select>
             <select id="pay-month" onchange="renderPayroll()" style="display:none">
-              <option value="1">Jan 18 → Feb 17</option>
-              <option value="2">Feb 18 → Mar 17</option>
-              <option value="3">Mar 18 → Apr 17</option>
-              <option value="4">Apr 18 → May 17</option>
-              <option value="5">May 18 → Jun 17</option>
-              <option value="6">Jun 18 → Jul 17</option>
-              <option value="7">Jul 18 → Aug 17</option>
-              <option value="8">Aug 18 → Sep 17</option>
-              <option value="9">Sep 18 → Oct 17</option>
-              <option value="10">Oct 18 → Nov 17</option>
-              <option value="11">Nov 18 → Dec 17</option>
-              <option value="12">Dec 18 → Jan 17</option>
+              <option value="1">Jan (Dec 18 → Jan 17)</option>
+              <option value="2">Feb (Jan 18 → Feb 17)</option>
+              <option value="3">Mar (Feb 18 → Mar 17)</option>
+              <option value="4">Apr (Mar 18 → Apr 17)</option>
+              <option value="5">May (Apr 18 → May 17)</option>
+              <option value="6">Jun (May 18 → Jun 17)</option>
+              <option value="7">Jul (Jun 18 → Jul 17)</option>
+              <option value="8">Aug (Jul 18 → Aug 17)</option>
+              <option value="9">Sep (Aug 18 → Sep 17)</option>
+              <option value="10">Oct (Sep 18 → Oct 17)</option>
+              <option value="11">Nov (Oct 18 → Nov 17)</option>
+              <option value="12">Dec (Nov 18 → Dec 17)</option>
             </select>
           </div>
         </div>
@@ -945,7 +945,7 @@ tbody tr:hover td{background:var(--bg3)}
       <!-- ══ WORKING HOURS PAGE ══ -->
       <div class="page" id="page-workhours">
         <div class="page-hdr">
-          <h2>Working Hours</h2>
+          <h2>Holiday Working Hours</h2>
           <div class="filter-bar">
             <select id="wh-year" onchange="renderWorkingHours()"></select>
             <input type="text" id="wh-search" placeholder="Search employee…" oninput="renderWorkingHours()" style="width:160px">
@@ -5567,12 +5567,12 @@ document.getElementById('pay-period')?.addEventListener('change',function(){
 function payrollDateRange(year, period, month){
   const y=parseInt(year);
   if(period==='year') return {from:new Date(y,0,1), to:new Date(y,11,31)};
-  const m=parseInt(month);
-  // period = month 18 → next month 17
-  const from=new Date(y, m-1, 18);
-  let toYear=y, toMonth=m; // month 0-indexed
-  if(m===12){toYear=y+1;toMonth=1;} else {toMonth=m+1;}
-  const to=new Date(toYear, toMonth-1, 17);
+  const m=parseInt(month); // m = the month the period ENDS in (1=Jan → period Dec18→Jan17)
+  // Period starts on the 18th of the PREVIOUS month
+  const fromMonth=m===1?12:m-1;
+  const fromYear=m===1?y-1:y;
+  const from=new Date(fromYear, fromMonth-1, 18);
+  const to=new Date(y, m-1, 17);
   return {from,to};
 }
 
@@ -5661,6 +5661,95 @@ function renderPayroll(){
   }
 })();
 
+// ── Holiday Worked Hours calculator ───────────────────────────────────────────
+// Returns {phHours: number, phDatesWorked: Set<'YYYY-MM-DD'>, phWorkedNames: Map<dk,name>}
+// for a given employee uid across a date range [from, to] (Date objects, inclusive).
+// Implements full business rules:
+//   - M/A/ADM/BT on PH → 8.5 hrs (minus lateness)
+//   - N on rostered date → 1.5 hrs on that PH date + 7 hrs on next date if that is also PH
+//   - Previous day N → 7 hrs land on current date if current date is PH
+//   - Lateness (/L) deducted chronologically from shift start
+//   - A PH date with 0 actual hours worked does NOT count as PH worked
+//   - Each PH calendar date counted at most once
+function calcHolidayWorkedHours(uid, from, to){
+  const sh=SHIFTS[uid]||{};
+  const lh=LATE_HOURS[uid]||{};
+
+  // Helper: add N days to a date string
+  function addDays(dk, n){
+    const d=new Date(dk+'T00:00:00');
+    d.setDate(d.getDate()+n);
+    return d.toISOString().slice(0,10);
+  }
+  function isInRange(dk){
+    const d=new Date(dk+'T00:00:00');
+    return d>=from&&d<=to;
+  }
+
+  // phHoursMap: 'YYYY-MM-DD' → hours contributed ON that PH date
+  const phHoursMap={};
+  const phWorkedNames={};
+
+  function addPhHours(dk, hrs){
+    if(!HOLIDAYS[dk]) return; // not a PH date
+    if(hrs<=0) return;
+    if(!phHoursMap[dk]) phHoursMap[dk]=0;
+    phHoursMap[dk]+=hrs;
+    if(!phWorkedNames[dk]) phWorkedNames[dk]=HOLIDAYS[dk];
+  }
+
+  // Iterate all dates the employee has shifts — we need context (prev day) so check broadly
+  const allDks=Object.keys(sh).sort();
+  for(const dk of allDks){
+    const code=sh[dk]||'';
+    const parts=code.split('/');
+    const base=parts[0];
+    const hasL=parts.includes('L');
+    const lateHoursRaw=hasL?parseFloat((lh[dk]||{}).hours||0):0;
+
+    if(['M','A','ADM','BT'].includes(base)){
+      // These codes give 8.5h on the rostered date
+      if(HOLIDAYS[dk]){
+        const earnedHrs=Math.max(0, 8.5-lateHoursRaw);
+        // Only count if in our period OR if it affects a date in our period (same date)
+        addPhHours(dk, earnedHrs);
+      }
+    } else if(base==='N'){
+      // Night shift: 1.5h on rostered date, 7h on next calendar date
+      const nextDk=addDays(dk,1);
+      let lateRemaining=lateHoursRaw;
+
+      // Hours on rostered date (1.5h portion)
+      let onRosteredDate=Math.max(0, 1.5-lateRemaining);
+      lateRemaining=Math.max(0, lateRemaining-1.5);
+
+      // Hours on next date (7h portion)
+      let onNextDate=Math.max(0, 7-lateRemaining);
+
+      if(HOLIDAYS[dk]) addPhHours(dk, onRosteredDate);
+      if(HOLIDAYS[nextDk]) addPhHours(nextDk, onNextDate);
+    }
+    // CP, SL, OFF, CAL, EL → 0 holiday hours on their own date
+    // But a previous-day N may contribute to this date (handled above in N branch)
+  }
+
+  // Now filter to only dates within [from, to] range
+  let totalHours=0;
+  const phDatesWorked=new Set();
+  const phWorkedNamesInRange={};
+  for(const dk of Object.keys(phHoursMap)){
+    if(!isInRange(dk)) continue;
+    const hrs=phHoursMap[dk];
+    if(hrs>0){
+      totalHours+=hrs;
+      phDatesWorked.add(dk);
+      phWorkedNamesInRange[dk]=phWorkedNames[dk]||HOLIDAYS[dk]||'PH';
+    }
+  }
+
+  return {phHours:totalHours, phDatesWorked, phWorkedNamesInRange};
+}
+
 function renderWorkingHours(){
   const year=parseInt(document.getElementById('wh-year')?.value||new Date().getFullYear());
   const q=(document.getElementById('wh-search')?.value||'').toLowerCase();
@@ -5668,47 +5757,56 @@ function renderWorkingHours(){
   const tbody=document.getElementById('wh-tbody');
   if(!thead||!tbody) return;
 
-  // Build 12 payroll periods for the year (period m = m-18 → (m+1)-17)
+  // Build 12 payroll periods for the year
+  // Period m ends in month m: from = (m-1) 18th → m 17th
+  // e.g. January 2026 period = Dec 18 2025 → Jan 17 2026
   const periods=[];
   const monthNames=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   for(let m=1;m<=12;m++){
-    const fromMonth=m; // 1-indexed
-    const toMonth=m===12?1:m+1;
-    const toYear=m===12?year+1:year;
-    const from=new Date(year,fromMonth-1,18);
-    const to=new Date(toYear,toMonth-1,17);
+    const fromMonth=m===1?12:m-1;
+    const fromYear=m===1?year-1:year;
+    const from=new Date(fromYear,fromMonth-1,18);
+    const to=new Date(year,m-1,17);
+    // Collect PH dates within this period
+    const phDatesInPeriod={};
+    for(const dk of Object.keys(HOLIDAYS)){
+      const d=new Date(dk+'T00:00:00');
+      if(d>=from&&d<=to) phDatesInPeriod[dk]=HOLIDAYS[dk];
+    }
     periods.push({
-      label:`${monthNames[m-1]}18→${monthNames[toMonth-1]}17`,
-      from,to,m
+      label:`${monthNames[fromMonth-1]}18→${monthNames[m-1]}17`,
+      monthLabel:monthNames[m-1],
+      from, to, phDatesInPeriod
     });
   }
 
-  // Build header
+  // Build header row 1 — period labels
+  // Build header row 2 — PH count per period
+  const phCountCells=periods.map(p=>{
+    const count=Object.keys(p.phDatesInPeriod).length;
+    const names=Object.values(p.phDatesInPeriod).join(' · ');
+    const tip=count?` title="${names}"`:'';
+    return `<th style="padding:3px 6px;text-align:center;font-size:10px;color:${count?'#C8303A':'var(--text3)'};"${tip}>
+      ${count?`${count} PH`:'—'}
+    </th>`;
+  }).join('');
+
   thead.innerHTML=`<tr>
-    <th style="min-width:120px;text-align:left;padding:6px 8px;position:sticky;left:0;background:var(--bg2);z-index:2">Employee</th>
-    <th style="min-width:70px;text-align:left;padding:6px 8px;position:sticky;left:120px;background:var(--bg2);z-index:2">UID</th>
-    ${periods.map(p=>`<th style="min-width:90px;text-align:center;padding:4px 6px;font-size:11px;white-space:nowrap">${p.label}</th>`).join('')}
-    <th style="min-width:80px;text-align:center;padding:6px 8px;background:var(--bg2)">Total Hrs</th>
+    <th style="min-width:130px;text-align:left;padding:6px 8px;position:sticky;left:0;background:var(--bg2);z-index:2;border-right:1px solid var(--border)">Employee</th>
+    <th style="min-width:75px;text-align:left;padding:6px 8px;position:sticky;left:130px;background:var(--bg2);z-index:2;border-right:1px solid var(--border)">UID</th>
+    ${periods.map(p=>`<th style="min-width:100px;text-align:center;padding:4px 6px;font-size:11px;white-space:nowrap;border-left:1px solid var(--border)">${p.label}</th>`).join('')}
+    <th style="min-width:70px;text-align:center;padding:6px 8px;border-left:2px solid var(--border)">PH Hrs</th>
+    <th style="min-width:60px;text-align:center;padding:6px 8px">PH Days</th>
   </tr>
-  <tr style="font-size:10px;color:var(--text3);background:var(--bg1)">
-    <th style="padding:3px 8px;position:sticky;left:0;background:var(--bg1);z-index:2"></th>
-    <th style="padding:3px 8px;position:sticky;left:120px;background:var(--bg1);z-index:2"></th>
-    ${periods.map(p=>{
-      // Count holidays in this period
-      const phDays=[];
-      for(const dk of Object.keys(HOLIDAYS)){
-        const d=new Date(dk+'T00:00:00');
-        if(d>=p.from&&d<=p.to) phDays.push(HOLIDAYS[dk]);
-      }
-      return `<th style="padding:3px 6px;text-align:center;color:${phDays.length?'#C8303A':'var(--text3)'}">
-        ${phDays.length?`${phDays.length} PH`:'—'}
-      </th>`;
-    }).join('')}
-    <th style="padding:3px 8px;background:var(--bg1)"></th>
+  <tr style="background:var(--bg1);border-bottom:2px solid var(--border)">
+    <th style="padding:3px 8px;font-size:10px;color:var(--text3);text-align:left;position:sticky;left:0;background:var(--bg1);z-index:2;border-right:1px solid var(--border)">Public Holidays in period</th>
+    <th style="position:sticky;left:130px;background:var(--bg1);z-index:2;border-right:1px solid var(--border)"></th>
+    ${phCountCells}
+    <th style="border-left:2px solid var(--border);background:var(--bg1)"></th>
+    <th style="background:var(--bg1)"></th>
   </tr>`;
 
-  // Filter employees (active + not head roles, with hire-date filter)
-  const workCodes=['M','A','N','ADM'];
+  // Filter employees
   let list=PLANNERS.filter(p=>{
     const st=p.status||'active';
     if(st===''||st==='inactive') return false;
@@ -5716,68 +5814,63 @@ function renderWorkingHours(){
     if(p.hireDate){const hy=parseInt((p.hireDate||'').substring(0,4));if(hy>year) return false;}
     return true;
   });
-
-  // Search filter
   if(q) list=list.filter(p=>{
     const name=`${p.firstName||''} ${p.lastName||''}`.toLowerCase();
     return name.includes(q)||(p.uid||'').toLowerCase().includes(q);
   });
+  list.sort((a,b)=>`${a.firstName} ${a.lastName}`.localeCompare(`${b.firstName} ${b.lastName}`));
 
-  list.sort((a,b)=>{
-    const na=`${a.firstName||''} ${a.lastName||''}`;
-    const nb=`${b.firstName||''} ${b.lastName||''}`;
-    return na.localeCompare(nb);
-  });
-
-  // Build period totals row (sum across all employees)
-  const periodTotals=periods.map(()=>0);
-  let grandTotalAll=0;
+  // Per-period totals
+  const periodHrsTotals=periods.map(()=>0);
+  const periodDaysTotals=periods.map(()=>0);
+  let grandHrsAll=0, grandDaysAll=0;
 
   const rows=list.map(p=>{
-    const sh=SHIFTS[p.uid]||{};
-    let grandTotal=0;
+    let empTotalHrs=0, empTotalDays=0;
     const cells=periods.map((period,pi)=>{
-      let workDays=0;
-      const phInPeriod=[];
-      // Check employee's PH shifts
-      for(const [dk,code] of Object.entries(sh)){
-        const d=new Date(dk+'T00:00:00');
-        if(d<period.from||d>period.to) continue;
-        const base=code.split('/')[0];
-        if(workCodes.includes(base)) workDays++;
-        if(base==='PH'){
-          const phName=HOLIDAYS[dk]||'Public Holiday';
-          phInPeriod.push(phName);
-        }
+      const {phHours, phDatesWorked, phWorkedNamesInRange}=calcHolidayWorkedHours(p.uid, period.from, period.to);
+      const daysWorked=phDatesWorked.size;
+      empTotalHrs+=phHours;
+      empTotalDays+=daysWorked;
+      periodHrsTotals[pi]+=phHours;
+      periodDaysTotals[pi]+=daysWorked;
+
+      if(phHours===0&&daysWorked===0){
+        return `<td style="text-align:center;padding:4px 6px;border-left:1px solid var(--border);color:var(--text3)">—</td>`;
       }
-      const hrs=(workDays*8.5);
-      grandTotal+=hrs;
-      periodTotals[pi]+=hrs;
-      const tooltip=phInPeriod.length?` title="PH: ${phInPeriod.join(', ')}"` : '';
-      const phBadge=phInPeriod.length?`<div style="font-size:9px;color:#C8303A;margin-top:1px">${phInPeriod.length}PH</div>`:'';
-      return `<td style="text-align:center;padding:4px 6px;border-left:1px solid var(--border)"${tooltip}>
-        <div style="font-weight:600">${hrs>0?hrs.toFixed(1):'—'}</div>
-        ${phBadge}
+
+      // Tooltip: list each PH date worked + hours
+      const tipLines=Array.from(phDatesWorked).sort().map(dk=>{
+        const name=phWorkedNamesInRange[dk]||'PH';
+        return `${dk} ${name}`;
+      }).join('&#10;');
+      const tipAttr=` title="${tipLines}"`;
+
+      return `<td style="text-align:center;padding:4px 6px;border-left:1px solid var(--border);cursor:help"${tipAttr}>
+        <div style="font-weight:700;color:#1D4ED8">${phHours.toFixed(1)}</div>
+        <div style="font-size:9px;color:#C8303A;margin-top:1px">${daysWorked}PH</div>
       </td>`;
     });
-    grandTotalAll+=grandTotal;
+    grandHrsAll+=empTotalHrs;
+    grandDaysAll+=empTotalDays;
     return `<tr>
       <td style="padding:5px 8px;font-weight:600;position:sticky;left:0;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
-      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:120px;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.uid}</td>
+      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:130px;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.uid}</td>
       ${cells.join('')}
-      <td style="text-align:center;padding:5px 8px;font-weight:700;background:var(--bg1);border-left:2px solid var(--border)">${grandTotal>0?grandTotal.toFixed(1):'—'}</td>
+      <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${empTotalHrs>0?empTotalHrs.toFixed(1):'—'}</td>
+      <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${empTotalDays>0?empTotalDays:'—'}</td>
     </tr>`;
   });
 
-  // Totals footer row
-  const footerCells=periodTotals.map(t=>`<td style="text-align:center;padding:5px 6px;font-weight:700;border-left:1px solid var(--border);background:var(--bg1)">${t>0?t.toFixed(1):'—'}</td>`).join('');
+  const footerHrsCells=periodHrsTotals.map((t,pi)=>`<td style="text-align:center;padding:5px 6px;font-weight:700;border-left:1px solid var(--border);color:#1D4ED8">${t>0?t.toFixed(1):'—'}</td>`).join('');
 
-  tbody.innerHTML=(rows.length?rows.join(''):`<tr><td colspan="${2+periods.length+1}" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`)
+  tbody.innerHTML=(rows.length?rows.join(''):`<tr><td colspan="${2+periods.length+2}" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`)
     +`<tr style="background:var(--bg1);border-top:2px solid var(--border)">
-      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:1">TOTAL</td>
-      <td style="position:sticky;left:120px;background:var(--bg1);z-index:1"></td>
-      ${footerCells}
-      <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);background:var(--bg0)">${grandTotalAll>0?grandTotalAll.toFixed(1):'—'}</td>
+      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:1;border-right:1px solid var(--border)">TOTAL</td>
+      <td style="position:sticky;left:130px;background:var(--bg1);z-index:1;border-right:1px solid var(--border)"></td>
+      ${footerHrsCells}
+      <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${grandHrsAll>0?grandHrsAll.toFixed(1):'—'}</td>
+      <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${grandDaysAll>0?grandDaysAll:'—'}</td>
     </tr>`;
 }
 
