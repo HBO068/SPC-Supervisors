@@ -105,9 +105,15 @@ select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,
 
 /* ── PLANNER TABLE ── */
 .tbl-wrap{flex:1;overflow:auto}
-#wh-table thead th{position:sticky;top:0;z-index:5}
-#wh-table thead th[style*="left:0"],#wh-table thead th[style*="left:130"]{z-index:15}
-#wh-table tbody td[style*="left:0"],#wh-table tbody td[style*="left:130"]{z-index:4}
+/* Holiday Working Hours table — two-axis sticky */
+#wh-table{border-collapse:collapse}
+#wh-table thead th{position:sticky;top:0;z-index:5;background:linear-gradient(180deg,#062A2E,#041E21)}
+#wh-table .wh-pin-name{position:sticky;left:0;z-index:8 !important;background:linear-gradient(180deg,#062A2E,#041E21)}
+#wh-table .wh-pin-uid{position:sticky;left:130px;z-index:8 !important;background:linear-gradient(180deg,#062A2E,#041E21)}
+#wh-table tbody .wh-pin-name{background:var(--bg2);z-index:4 !important}
+#wh-table tbody .wh-pin-uid{background:var(--bg2);z-index:4 !important}
+#wh-table tfoot .wh-pin-name,#wh-table tbody tr:last-child .wh-pin-name{background:var(--bg1) !important}
+#wh-table tfoot .wh-pin-uid,#wh-table tbody tr:last-child .wh-pin-uid{background:var(--bg1) !important}
 table{width:100%;border-collapse:collapse}
 thead th{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#062A2E,#041E21);color:rgba(200,240,242,.9);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;text-align:left;white-space:nowrap;border-right:1px solid rgba(0,197,176,.1)}
 tbody td{padding:8px 10px;font-size:11px;border-bottom:1px solid var(--border);border-right:1px solid rgba(200,215,230,.3);vertical-align:middle}
@@ -2907,22 +2913,40 @@ function renderRoster(){
   r1+=`<th class="f1 sc" rowspan="2"><div class="th-inner th-left" style="padding-left:8px">Name</div></th>`;
   r1+=`<th class="f2 sc" rowspan="2"><div class="th-inner">UID</div></th>`;
   r1+=`<th class="f3 sc" rowspan="2"><div class="th-inner">Position</div></th>`;
-  if(isNaN(sel)){
-    // group by month
+  if(viewType==='period'){
+    // Group period dates by month
+    const periodMonthGroups=[];
+    dates.forEach(d=>{
+      const mk=d.getFullYear()+'-'+d.getMonth();
+      if(!periodMonthGroups.length||periodMonthGroups[periodMonthGroups.length-1].key!==mk){
+        periodMonthGroups.push({key:mk,label:MONTHS[d.getMonth()]+' '+d.getFullYear(),count:1});
+      } else { periodMonthGroups[periodMonthGroups.length-1].count++; }
+    });
+    periodMonthGroups.forEach(g=>{
+      r1+=`<th colspan="${g.count}" style="border-left:2px solid rgba(255,255,255,.1)"><div class="th-inner">${g.label}</div></th>`;
+    });
+  } else if(isNaN(sel)){
+    // group by month — full year
     for(let m=0;m<12;m++){
       const cnt=new Date(y,m+1,0).getDate();
       r1+=`<th colspan="${cnt}" style="border-left:2px solid rgba(255,255,255,.1)"><div class="th-inner">${MONTHS[m]}</div></th>`;
     }
+  } else {
+    // single month
+    r1+=`<th colspan="${dates.length}" style="border-left:2px solid rgba(255,255,255,.1)"><div class="th-inner">${MONTHS[sel]}</div></th>`;
   }
   r1+='</tr>';
   // Row 2: day numbers
   r1+='<tr class="r2">';
+  let prevMonth=-1;
   dates.forEach(d=>{
     const ds=dateKey(d);
     const wd=d.getDay();
     const isWe=wd===0||wd===6;
     const isPH=!!HOLIDAYS[ds];
-    const ms=d.getDate()===1?'ms':'';
+    const isMonthStart=d.getMonth()!==prevMonth;
+    prevMonth=d.getMonth();
+    const ms=isMonthStart?'ms':'';
     const cls=`${isPH?'ph-day':isWe?'we':''} ${ms}`;
     r1+=`<th class="${cls}" onclick="toggleHoliday('${ds}')"><div class="di"><span>${d.getDate()}</span><span style="font-size:7px;opacity:.7">${DAYS[wd]}</span></div></th>`;
   });
@@ -2930,6 +2954,8 @@ function renderRoster(){
 
   // Body
   let body='<tbody>';
+  // After render, scroll to first date in period
+  const _scrollTarget = dates.length?dateKey(dates[0]):null;
   // Group by position
   const posOrder=['Planning Manager','Planning Supervisor','Planning Capabilities Lead','Operations Planner'];
   posOrder.forEach(pos=>{
@@ -2971,6 +2997,20 @@ function renderRoster(){
   body+='</tbody>';
 
   tbl.innerHTML = r1+body;
+
+  // For period view: scroll the wrap so the period start is visible
+  if(viewType==='period' && _scrollTarget){
+    requestAnimationFrame(()=>{
+      // Find the th with onclick containing the first date
+      const wrap=tbl.closest('.tbl-wrap')||tbl.parentElement;
+      const headerCells=tbl.querySelectorAll('thead tr.r2 th');
+      let targetTh=null;
+      headerCells.forEach(th=>{
+        if(th.getAttribute('onclick')&&th.getAttribute('onclick').includes(_scrollTarget)) targetTh=th;
+      });
+      if(targetTh&&wrap) wrap.scrollLeft=Math.max(0,targetTh.offsetLeft-350);
+    });
+  }
 }
 
 document.getElementById('r-month').addEventListener('change', renderRoster);
@@ -5819,18 +5859,18 @@ function renderWorkingHours(){
   }).join('');
 
   thead.innerHTML=`<tr>
-    <th style="min-width:130px;text-align:left;padding:6px 8px;position:sticky;left:0;z-index:12;border-right:1px solid rgba(0,197,176,.2)">Employee</th>
-    <th style="min-width:75px;text-align:left;padding:6px 8px;position:sticky;left:130px;z-index:12;border-right:1px solid rgba(0,197,176,.2)">UID</th>
+    <th class="wh-pin-name" style="min-width:130px;text-align:left;padding:6px 8px;border-right:1px solid rgba(0,197,176,.2)">Employee</th>
+    <th class="wh-pin-uid" style="min-width:75px;text-align:left;padding:6px 8px;border-right:1px solid rgba(0,197,176,.2)">UID</th>
     ${periods.map(p=>`<th style="min-width:100px;text-align:center;padding:4px 6px;font-size:11px;white-space:nowrap;border-left:1px solid var(--border)">${p.label}</th>`).join('')}
     <th style="min-width:70px;text-align:center;padding:6px 8px;border-left:2px solid var(--border)">PH Hrs</th>
     <th style="min-width:60px;text-align:center;padding:6px 8px">PH Days</th>
   </tr>
-  <tr style="background:var(--bg1);border-bottom:2px solid var(--border)">
-    <th style="padding:3px 8px;font-size:10px;color:rgba(200,240,242,.7);text-align:left;position:sticky;left:0;z-index:12;border-right:1px solid rgba(0,197,176,.2)">Public Holidays in period</th>
-    <th style="position:sticky;left:130px;z-index:12;border-right:1px solid rgba(0,197,176,.2)"></th>
+  <tr style="border-bottom:2px solid var(--border)">
+    <th class="wh-pin-name" style="padding:3px 8px;font-size:10px;color:rgba(200,240,242,.7);text-align:left;border-right:1px solid rgba(0,197,176,.2)">Public Holidays in period</th>
+    <th class="wh-pin-uid" style="border-right:1px solid rgba(0,197,176,.2)"></th>
     ${phCountCells}
-    <th style="border-left:2px solid var(--border);background:var(--bg1)"></th>
-    <th style="background:var(--bg1)"></th>
+    <th style="border-left:2px solid var(--border)"></th>
+    <th></th>
   </tr>`;
 
   // Filter employees
@@ -5881,8 +5921,8 @@ function renderWorkingHours(){
     grandHrsAll+=empTotalHrs;
     grandDaysAll+=empTotalDays;
     return `<tr>
-      <td style="padding:5px 8px;font-weight:600;position:sticky;left:0;background:var(--bg2);z-index:3;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
-      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:130px;background:var(--bg2);z-index:3;border-right:1px solid var(--border)">${p.uid}</td>
+      <td class="wh-pin-name" style="padding:5px 8px;font-weight:600;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
+      <td class="wh-pin-uid" style="padding:5px 8px;font-family:monospace;font-size:11px;border-right:1px solid var(--border)">${p.uid}</td>
       ${cells.join('')}
       <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${empTotalHrs>0?empTotalHrs.toFixed(1):'—'}</td>
       <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${empTotalDays>0?empTotalDays:'—'}</td>
@@ -5892,9 +5932,9 @@ function renderWorkingHours(){
   const footerHrsCells=periodHrsTotals.map((t,pi)=>`<td style="text-align:center;padding:5px 6px;font-weight:700;border-left:1px solid var(--border);color:#1D4ED8">${t>0?t.toFixed(1):'—'}</td>`).join('');
 
   tbody.innerHTML=(rows.length?rows.join(''):`<tr><td colspan="${2+periods.length+2}" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`)
-    +`<tr style="background:var(--bg1);border-top:2px solid var(--border)">
-      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:3;border-right:1px solid var(--border)">TOTAL</td>
-      <td style="position:sticky;left:130px;background:var(--bg1);z-index:3;border-right:1px solid var(--border)"></td>
+    +`<tr style="border-top:2px solid var(--border)">
+      <td class="wh-pin-name" style="padding:5px 8px;font-weight:700;border-right:1px solid var(--border)">TOTAL</td>
+      <td class="wh-pin-uid" style="border-right:1px solid var(--border)"></td>
       ${footerHrsCells}
       <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${grandHrsAll>0?grandHrsAll.toFixed(1):'—'}</td>
       <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${grandDaysAll>0?grandDaysAll:'—'}</td>
