@@ -1008,7 +1008,7 @@ tbody tr:hover td{background:var(--bg3)}
           </div>
         </div>
         <div style="font-size:11px;color:var(--text3);padding:8px 16px;background:var(--bg);border-bottom:1px solid var(--border);flex-shrink:0">
-          <strong>/C</strong> = compensatory days earned by working extra (each /C modifier = +1 day) · <strong>CP Taken</strong> = compensatory days used · <strong>Balance</strong> = Opening + Earned − Taken · <strong>OFF Balance</strong>: <span style="color:#166534;font-weight:600">+N</span> = company owes employee N OFF(s) · <span style="color:#C8303A;font-weight:600">−N</span> = employee owes N work day(s)
+          <strong>/C</strong> = compensatory days earned by working extra (each /C modifier = +1 day) · <strong>CP Taken</strong> = compensatory days used · <strong>Balance</strong> = Opening + Earned − Taken · <strong>OFF Balance</strong>: floor(qualifying days ÷ 3) earned − OFF taken · <span style="color:#166534;font-weight:600">+N</span> = N unspent earned OFFs · <span style="color:#C8303A;font-weight:600">−N</span> = N more OFFs taken than earned · Row shows: qualifying / earned / taken
         </div>
         <div class="tbl-wrap">
           <table id="cp-table">
@@ -6124,36 +6124,53 @@ function renderCPBalance(){
   if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
   list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
 
-  const workCodes=['M','A','N','ADM'];
+  // OFF qualifying codes per business rules:
+  // M, A, N, ADM, BT, CP, CAL, EL, SL, PH, PAL + ML, DL, BL, CCL (other leave types)
+  // /H (WFH), /L (late), /C (comp) modifiers don't change qualifying status of base code
+  // OFF does NOT generate entitlement
+  const OFF_QUALIFYING_BASES=new Set(['M','A','N','ADM','BT','CP','CAL','EL','SL','PH','PAL','ML','DL','BL','CCL','SGL','TRN','AA','SD','SH']);
+
   const rows=list.map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let cEarned=0, cpTaken=0;
-    // OFF balance: total work days → expected OFFs (ratio 1:1 in 3-on-1-off pattern = 1 OFF per 3 work)
-    // Pattern: for every 3 work days, 1 OFF is due. offBalance = actual OFFs − expected OFFs
     const yearDates=Object.keys(sh).filter(dk=>dk.startsWith(year+'-')).sort();
-    let totalWork=0, totalOff=0;
+    let qualifyingDays=0, offTaken=0;
     for(const dk of yearDates){
       const code=sh[dk]||'';
-      const base=code.split('/')[0];
-      const mods=code.split('/').slice(1);
+      const parts=code.split('/');
+      const base=parts[0];
+      const mods=parts.slice(1);
       if(mods.includes('C')) cEarned++;
       if(base==='CP') cpTaken++;
-      if(workCodes.includes(base)) totalWork++;
-      else if(base==='OFF'||base==='Off') totalOff++;
+      // OFF taken: code is Off, OFF, or O
+      if(base==='Off'||base==='OFF'||base==='O') offTaken++;
+      // Qualifying day: base code is in qualifying set (or base is any work code with modifier)
+      else if(OFF_QUALIFYING_BASES.has(base)) qualifyingDays++;
     }
-    // Expected OFFs based on the cycle: 3 work → 1 OFF (ratio 1/3)
-    const expectedOff=Math.round(totalWork/3);
-    const offBalance=totalOff-expectedOff; // positive = got more OFFs than expected, negative = short
-    // Opening balance = field on planner profile (openingBalance), or 0
+    // OFF earned = floor(qualifyingDays / 3)
+    const offEarned=Math.floor(qualifyingDays/3);
+    // OFF balance = earned − taken (positive = company owes employee, negative = employee taken more than earned)
+    const offBalance=offEarned-offTaken;
+
+    // CP/C balance (unchanged logic)
     const opening=parseFloat(p.openingBalance||0);
     const balance=opening+cEarned-cpTaken;
     const balColor=balance<0?'#C8303A':balance===0?'var(--text2)':'#166534';
     const name=(p.firstName||'')+' '+(p.lastName||'');
-    // OFF balance display: positive = company owes employee OFF, negative = employee owes work day
-    let offBalDisplay,offBalColor,offBalTitle;
-    if(offBalance===0){offBalDisplay='—';offBalColor='var(--text3)';offBalTitle='Balanced';}
-    else if(offBalance>0){offBalDisplay=`+${offBalance}`;offBalColor='#166534';offBalTitle=`${offBalance} extra OFF(s) given — company owes`;}
-    else{offBalDisplay=`${offBalance}`;offBalColor='#C8303A';offBalTitle=`${Math.abs(offBalance)} OFF(s) short — employee owes work day(s)`;}
+
+    // OFF balance display
+    let offBalDisplay,offBalColor,offBalTitle,offDeficit='';
+    if(offBalance===0){
+      offBalDisplay='0';offBalColor='var(--text3)';
+      offBalTitle=`Balanced — ${offEarned} earned, ${offTaken} taken`;
+    } else if(offBalance>0){
+      offBalDisplay=`+${offBalance}`;offBalColor='#166534';
+      offBalTitle=`${offBalance} earned OFF(s) not yet taken (${offEarned} earned, ${offTaken} taken)`;
+    } else {
+      offBalDisplay=`${offBalance}`;offBalColor='#C8303A';
+      offBalTitle=`${Math.abs(offBalance)} more OFF(s) taken than earned (${offEarned} earned, ${offTaken} taken)`;
+      offDeficit=`<span style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px">⚠ Excess</span>`;
+    }
     return `<tr>
       <td style="font-weight:600">${name}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
@@ -6162,9 +6179,13 @@ function renderCPBalance(){
       <td style="text-align:center;color:#166534;font-weight:600">${cEarned>0?'+'+cEarned:'—'}</td>
       <td style="text-align:center;color:${cpTaken>0?'#C8303A':'var(--text2)'}">${cpTaken>0?'-'+cpTaken:'—'}</td>
       <td style="text-align:center;font-weight:700;font-size:13px;color:${balColor}">${balance>0?'+':''}${balance}</td>
-      <td style="text-align:center;font-weight:700;font-size:13px;color:${offBalColor}" title="${offBalTitle}">${offBalDisplay}</td>
+      <td style="text-align:center;font-weight:700;font-size:13px" title="${offBalTitle}">
+        <span style="color:${offBalColor}">${offBalDisplay}</span>
+        <div style="font-size:9px;color:var(--text3);margin-top:1px">${qualifyingDays}q / ${offEarned}e / ${offTaken}t</div>
+      </td>
       <td style="text-align:center;padding:2px 4px">
         ${balance<0?`<span style="background:#FEE2E2;color:#991B1B;font-size:9px;font-weight:700;padding:2px 6px;border-radius:4px">⚠ Deficit</span>`:''}
+        ${offDeficit}
       </td>
     </tr>`;
   });
