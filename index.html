@@ -5662,88 +5662,75 @@ function renderPayroll(){
 })();
 
 // ── Holiday Worked Hours calculator ───────────────────────────────────────────
-// Returns {phHours: number, phDatesWorked: Set<'YYYY-MM-DD'>, phWorkedNames: Map<dk,name>}
-// for a given employee uid across a date range [from, to] (Date objects, inclusive).
-// Implements full business rules:
-//   - M/A/ADM/BT on PH → 8.5 hrs (minus lateness)
-//   - N on rostered date → 1.5 hrs on that PH date + 7 hrs on next date if that is also PH
-//   - Previous day N → 7 hrs land on current date if current date is PH
-//   - Lateness (/L) deducted chronologically from shift start
-//   - A PH date with 0 actual hours worked does NOT count as PH worked
-//   - Each PH calendar date counted at most once
+// Approach: iterate every PH date in the period. For each PH date, calculate
+// hours contributed by:
+//   1. The shift ON that PH date (M/A/ADM/BT → 8.5h, N → 1.5h)
+//   2. ALWAYS check the PREVIOUS day's shift: if previous day is N → 7h lands here
+// This ensures OFF/CP/SL/CAL/EL on the PH date still pick up the prev-day Night hours.
+// Lateness (/L) deducted chronologically from shift start.
+// A PH date with 0 actual hours worked does NOT count as PH worked.
 function calcHolidayWorkedHours(uid, from, to){
   const sh=SHIFTS[uid]||{};
   const lh=LATE_HOURS[uid]||{};
 
-  // Helper: add N days to a date string
   function addDays(dk, n){
     const d=new Date(dk+'T00:00:00');
     d.setDate(d.getDate()+n);
     return d.toISOString().slice(0,10);
   }
-  function isInRange(dk){
+
+  // Collect all PH dates in [from, to]
+  const phDatesInRange=Object.keys(HOLIDAYS).filter(dk=>{
     const d=new Date(dk+'T00:00:00');
     return d>=from&&d<=to;
-  }
+  }).sort();
 
-  // phHoursMap: 'YYYY-MM-DD' → hours contributed ON that PH date
-  const phHoursMap={};
-  const phWorkedNames={};
-
-  function addPhHours(dk, hrs){
-    if(!HOLIDAYS[dk]) return; // not a PH date
-    if(hrs<=0) return;
-    if(!phHoursMap[dk]) phHoursMap[dk]=0;
-    phHoursMap[dk]+=hrs;
-    if(!phWorkedNames[dk]) phWorkedNames[dk]=HOLIDAYS[dk];
-  }
-
-  // Iterate all dates the employee has shifts — we need context (prev day) so check broadly
-  const allDks=Object.keys(sh).sort();
-  for(const dk of allDks){
-    const code=sh[dk]||'';
-    const parts=code.split('/');
-    const base=parts[0];
-    const hasL=parts.includes('L');
-    const lateHoursRaw=hasL?parseFloat((lh[dk]||{}).hours||0):0;
-
-    if(['M','A','ADM','BT'].includes(base)){
-      // These codes give 8.5h on the rostered date
-      if(HOLIDAYS[dk]){
-        const earnedHrs=Math.max(0, 8.5-lateHoursRaw);
-        // Only count if in our period OR if it affects a date in our period (same date)
-        addPhHours(dk, earnedHrs);
-      }
-    } else if(base==='N'){
-      // Night shift: 1.5h on rostered date, 7h on next calendar date
-      const nextDk=addDays(dk,1);
-      let lateRemaining=lateHoursRaw;
-
-      // Hours on rostered date (1.5h portion)
-      let onRosteredDate=Math.max(0, 1.5-lateRemaining);
-      lateRemaining=Math.max(0, lateRemaining-1.5);
-
-      // Hours on next date (7h portion)
-      let onNextDate=Math.max(0, 7-lateRemaining);
-
-      if(HOLIDAYS[dk]) addPhHours(dk, onRosteredDate);
-      if(HOLIDAYS[nextDk]) addPhHours(nextDk, onNextDate);
-    }
-    // CP, SL, OFF, CAL, EL → 0 holiday hours on their own date
-    // But a previous-day N may contribute to this date (handled above in N branch)
-  }
-
-  // Now filter to only dates within [from, to] range
   let totalHours=0;
   const phDatesWorked=new Set();
   const phWorkedNamesInRange={};
-  for(const dk of Object.keys(phHoursMap)){
-    if(!isInRange(dk)) continue;
-    const hrs=phHoursMap[dk];
-    if(hrs>0){
-      totalHours+=hrs;
-      phDatesWorked.add(dk);
-      phWorkedNamesInRange[dk]=phWorkedNames[dk]||HOLIDAYS[dk]||'PH';
+
+  for(const phDk of phDatesInRange){
+    let hoursOnThisDate=0;
+
+    // ── 1. What is the shift ON the PH date itself? ──
+    const codeOnPH=(sh[phDk]||'');
+    const partsOnPH=codeOnPH.split('/');
+    const baseOnPH=partsOnPH[0];
+    const hasLOnPH=partsOnPH.includes('L');
+    const lateOnPH=hasLOnPH?parseFloat((lh[phDk]||{}).hours||0):0;
+
+    if(['M','A','ADM','BT'].includes(baseOnPH)){
+      // Full 8.5h shift starting on PH — deduct lateness
+      hoursOnThisDate+=Math.max(0, 8.5-lateOnPH);
+    } else if(baseOnPH==='N'){
+      // Night rostered on PH: 1.5h falls on this date (rest falls on tomorrow)
+      // Lateness eats into the 1.5h portion first
+      hoursOnThisDate+=Math.max(0, 1.5-lateOnPH);
+    }
+    // Any other code (OFF, CP, SL, CAL, EL, blank) → 0h from own shift
+
+    // ── 2. ALWAYS check previous day for a Night shift ──
+    // A Night rostered on (phDk - 1) contributes 7h to phDk
+    const prevDk=addDays(phDk,-1);
+    const codeOnPrev=(sh[prevDk]||'');
+    const partsOnPrev=codeOnPrev.split('/');
+    const baseOnPrev=partsOnPrev[0];
+    const hasLOnPrev=partsOnPrev.includes('L');
+    const lateOnPrev=hasLOnPrev?parseFloat((lh[prevDk]||{}).hours||0):0;
+
+    if(baseOnPrev==='N'){
+      // Night shift started yesterday: 1.5h was on prevDk, 7h lands today
+      // Lateness is deducted chronologically: first eats the 1.5h (prevDk portion),
+      // remainder eats into the 7h (today's portion)
+      const lateAfter15=Math.max(0, lateOnPrev-1.5);
+      const sevenHourContrib=Math.max(0, 7-lateAfter15);
+      hoursOnThisDate+=sevenHourContrib;
+    }
+
+    if(hoursOnThisDate>0){
+      totalHours+=hoursOnThisDate;
+      phDatesWorked.add(phDk);
+      phWorkedNamesInRange[phDk]=HOLIDAYS[phDk]||'PH';
     }
   }
 
@@ -5792,15 +5779,15 @@ function renderWorkingHours(){
   }).join('');
 
   thead.innerHTML=`<tr>
-    <th style="min-width:130px;text-align:left;padding:6px 8px;position:sticky;left:0;background:var(--bg2);z-index:2;border-right:1px solid var(--border)">Employee</th>
-    <th style="min-width:75px;text-align:left;padding:6px 8px;position:sticky;left:130px;background:var(--bg2);z-index:2;border-right:1px solid var(--border)">UID</th>
+    <th style="min-width:130px;text-align:left;padding:6px 8px;position:sticky;left:0;z-index:12;border-right:1px solid rgba(0,197,176,.2)">Employee</th>
+    <th style="min-width:75px;text-align:left;padding:6px 8px;position:sticky;left:130px;z-index:12;border-right:1px solid rgba(0,197,176,.2)">UID</th>
     ${periods.map(p=>`<th style="min-width:100px;text-align:center;padding:4px 6px;font-size:11px;white-space:nowrap;border-left:1px solid var(--border)">${p.label}</th>`).join('')}
     <th style="min-width:70px;text-align:center;padding:6px 8px;border-left:2px solid var(--border)">PH Hrs</th>
     <th style="min-width:60px;text-align:center;padding:6px 8px">PH Days</th>
   </tr>
   <tr style="background:var(--bg1);border-bottom:2px solid var(--border)">
-    <th style="padding:3px 8px;font-size:10px;color:var(--text3);text-align:left;position:sticky;left:0;background:var(--bg1);z-index:2;border-right:1px solid var(--border)">Public Holidays in period</th>
-    <th style="position:sticky;left:130px;background:var(--bg1);z-index:2;border-right:1px solid var(--border)"></th>
+    <th style="padding:3px 8px;font-size:10px;color:rgba(200,240,242,.7);text-align:left;position:sticky;left:0;z-index:12;border-right:1px solid rgba(0,197,176,.2)">Public Holidays in period</th>
+    <th style="position:sticky;left:130px;z-index:12;border-right:1px solid rgba(0,197,176,.2)"></th>
     ${phCountCells}
     <th style="border-left:2px solid var(--border);background:var(--bg1)"></th>
     <th style="background:var(--bg1)"></th>
@@ -5854,8 +5841,8 @@ function renderWorkingHours(){
     grandHrsAll+=empTotalHrs;
     grandDaysAll+=empTotalDays;
     return `<tr>
-      <td style="padding:5px 8px;font-weight:600;position:sticky;left:0;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
-      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:130px;background:var(--bg2);z-index:1;border-right:1px solid var(--border)">${p.uid}</td>
+      <td style="padding:5px 8px;font-weight:600;position:sticky;left:0;background:var(--bg2);z-index:3;border-right:1px solid var(--border)">${p.firstName||''} ${p.lastName||''}</td>
+      <td style="padding:5px 8px;font-family:monospace;font-size:11px;position:sticky;left:130px;background:var(--bg2);z-index:3;border-right:1px solid var(--border)">${p.uid}</td>
       ${cells.join('')}
       <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${empTotalHrs>0?empTotalHrs.toFixed(1):'—'}</td>
       <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${empTotalDays>0?empTotalDays:'—'}</td>
@@ -5866,8 +5853,8 @@ function renderWorkingHours(){
 
   tbody.innerHTML=(rows.length?rows.join(''):`<tr><td colspan="${2+periods.length+2}" style="text-align:center;padding:30px;color:var(--text3)">No data</td></tr>`)
     +`<tr style="background:var(--bg1);border-top:2px solid var(--border)">
-      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:1;border-right:1px solid var(--border)">TOTAL</td>
-      <td style="position:sticky;left:130px;background:var(--bg1);z-index:1;border-right:1px solid var(--border)"></td>
+      <td style="padding:5px 8px;font-weight:700;position:sticky;left:0;background:var(--bg1);z-index:3;border-right:1px solid var(--border)">TOTAL</td>
+      <td style="position:sticky;left:130px;background:var(--bg1);z-index:3;border-right:1px solid var(--border)"></td>
       ${footerHrsCells}
       <td style="text-align:center;padding:5px 8px;font-weight:700;border-left:2px solid var(--border);color:#1D4ED8">${grandHrsAll>0?grandHrsAll.toFixed(1):'—'}</td>
       <td style="text-align:center;padding:5px 8px;font-weight:700;color:#C8303A">${grandDaysAll>0?grandDaysAll:'—'}</td>
