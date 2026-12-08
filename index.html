@@ -105,6 +105,9 @@ select:focus,input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(0,
 
 /* ── PLANNER TABLE ── */
 .tbl-wrap{flex:1;overflow:auto}
+#wh-table thead th{position:sticky;top:0;z-index:5}
+#wh-table thead th[style*="left:0"],#wh-table thead th[style*="left:130"]{z-index:15}
+#wh-table tbody td[style*="left:0"],#wh-table tbody td[style*="left:130"]{z-index:4}
 table{width:100%;border-collapse:collapse}
 thead th{position:sticky;top:0;z-index:10;background:linear-gradient(180deg,#062A2E,#041E21);color:rgba(200,240,242,.9);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:8px 10px;text-align:left;white-space:nowrap;border-right:1px solid rgba(0,197,176,.1)}
 tbody td{padding:8px 10px;font-size:11px;border-bottom:1px solid var(--border);border-right:1px solid rgba(200,215,230,.3);vertical-align:middle}
@@ -643,12 +646,30 @@ tbody tr:hover td{background:var(--bg3)}
         <div class="page-hdr">
           <h2>Monthly Roster</h2>
           <div class="filter-bar">
+            <select id="r-view-type" onchange="renderRoster()">
+              <option value="month">By Month</option>
+              <option value="period">By Payroll Period</option>
+            </select>
             <select id="r-month">
               <option value="all">Full Year</option>
               <option value="0">January</option><option value="1">February</option><option value="2">March</option>
               <option value="3">April</option><option value="4">May</option><option value="5">June</option>
               <option value="6">July</option><option value="7">August</option><option value="8">September</option>
               <option value="9">October</option><option value="10">November</option><option value="11">December</option>
+            </select>
+            <select id="r-period" style="display:none" onchange="renderRoster()">
+              <option value="1">Jan (Dec 18 → Jan 17)</option>
+              <option value="2">Feb (Jan 18 → Feb 17)</option>
+              <option value="3">Mar (Feb 18 → Mar 17)</option>
+              <option value="4">Apr (Mar 18 → Apr 17)</option>
+              <option value="5">May (Apr 18 → May 17)</option>
+              <option value="6">Jun (May 18 → Jun 17)</option>
+              <option value="7">Jul (Jun 18 → Jul 17)</option>
+              <option value="8">Aug (Jul 18 → Aug 17)</option>
+              <option value="9">Sep (Aug 18 → Sep 17)</option>
+              <option value="10">Oct (Sep 18 → Oct 17)</option>
+              <option value="11">Nov (Oct 18 → Nov 17)</option>
+              <option value="12">Dec (Nov 18 → Dec 17)</option>
             </select>
             <input type="text" id="r-search" placeholder="Search…" oninput="renderRoster()" style="width:130px">
             <select id="r-status" onchange="renderRoster()">
@@ -2812,7 +2833,14 @@ function cellPill(code, uid, ds){
 }
 
 function renderRoster(){
-  const rawSel = document.getElementById('r-month').value;
+  const viewType = document.getElementById('r-view-type')?.value||'month';
+  // Show/hide the right selector
+  const rMonthEl=document.getElementById('r-month');
+  const rPeriodEl=document.getElementById('r-period');
+  if(rMonthEl) rMonthEl.style.display=viewType==='month'?'':'none';
+  if(rPeriodEl) rPeriodEl.style.display=viewType==='period'?'':'none';
+
+  const rawSel = viewType==='month'?(document.getElementById('r-month')?.value||'all'):'';
   const sel  = rawSel === 'all' ? NaN : parseInt(rawSel);
   const q    = (document.getElementById('r-search').value||'').toLowerCase();
   const stFil= document.getElementById('r-status').value;
@@ -2820,9 +2848,16 @@ function renderRoster(){
 
   // Build list of dates
   let dates=[];
-  if(isNaN(sel)){
+  if(viewType==='period'){
+    const pm=parseInt(document.getElementById('r-period')?.value||'1');
+    // period pm: starts prev month 18, ends month pm 17
+    const fromMonth=pm===1?12:pm-1;
+    const fromYear=pm===1?y-1:y;
+    let d=new Date(fromYear,fromMonth-1,18);
+    const toDate=new Date(y,pm-1,17);
+    while(d<=toDate){dates.push(new Date(d));d.setDate(d.getDate()+1);}
+  } else if(isNaN(sel)){
     // full year
-    const days=new Date(y,1,29).getDate()===29?366:365;
     let d=new Date(y,0,1);
     for(let i=0;i<366;i++){
       if(d.getFullYear()!==y) break;
@@ -2939,6 +2974,8 @@ function renderRoster(){
 }
 
 document.getElementById('r-month').addEventListener('change', renderRoster);
+document.getElementById('r-period')?.addEventListener('change', renderRoster);
+document.getElementById('r-view-type')?.addEventListener('change', renderRoster);
 
 // ══════════════════════════════════════
 // SHIFT EDIT POPUP
@@ -5676,7 +5713,10 @@ function calcHolidayWorkedHours(uid, from, to){
   function addDays(dk, n){
     const d=new Date(dk+'T00:00:00');
     d.setDate(d.getDate()+n);
-    return d.toISOString().slice(0,10);
+    // Use local date parts to avoid UTC offset shifting the date string
+    const mm=String(d.getMonth()+1).padStart(2,'0');
+    const dd=String(d.getDate()).padStart(2,'0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
   }
 
   // Collect all PH dates in [from, to]
