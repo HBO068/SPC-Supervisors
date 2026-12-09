@@ -1680,6 +1680,23 @@ tbody tr:hover td{background:var(--bg3)}
 </div>
 
 <div class="toast" id="toast"></div>
+<script>
+(function(){
+  var errs=[];
+  window.addEventListener('error',function(e){ errs.push('JS error: '+e.message+' (line '+e.lineno+')'); show(); });
+  function show(){
+    var host=document.getElementById('l-diag'); if(!host) return;
+    var el=document.getElementById('l-diag2');
+    if(!el){ el=document.createElement('div'); el.id='l-diag2'; el.style.cssText='margin-top:8px;font-size:10px;line-height:1.5;color:#B91C1C;text-align:left;word-break:break-word'; host.parentNode.insertBefore(el,host.nextSibling); }
+    var libs=[['firebase app',typeof firebase!=='undefined'],['firebase auth',typeof firebase!=='undefined'&&!!firebase.auth],['firebase firestore',typeof firebase!=='undefined'&&!!firebase.firestore],['SheetJS',typeof XLSX!=='undefined'],['Chart.js',typeof Chart!=='undefined']];
+    var html='<b>Page v172 library check</b><br>'+libs.map(function(l){return l[0]+': '+(l[1]?'OK':'<b>NOT LOADED</b>');}).join('<br>');
+    html+='<br>main script: '+(typeof doLogin==='function'?'present':'<b>MISSING</b>')+' · auth object: '+(typeof auth!=='undefined'?'ok':'<b>not created</b>');
+    if(errs.length) html+='<br>'+errs.slice(0,4).map(function(x){return x.replace(/</g,'&lt;');}).join('<br>');
+    el.innerHTML=html;
+  }
+  window.addEventListener('load',function(){ setTimeout(show,800); setTimeout(show,5000); setTimeout(show,12000); });
+})();
+</script>
 
 <script>
 // ══════════════════════════════════════
