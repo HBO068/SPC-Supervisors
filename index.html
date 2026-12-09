@@ -580,7 +580,7 @@ tbody tr:hover td{background:var(--bg3)}
               <div class="decision-tab" id="dtab-registry" onclick="switchEmpTab('registry')">📋 Decision Registry</div>
             </div>
           </div>
-          <div class="migration-banner">HISTORY MIGRATION · All uploaded employees remain Active · Other is a temporary history position until you enter the correct effective-dated roles</div><div id="emp-summary-strip" class="emp-summary-strip"></div><div class="filter-bar" id="emp-filters">
+          <div id="emp-summary-strip" class="emp-summary-strip"></div><div class="filter-bar" id="emp-filters">
             <input type="text" id="p-search" placeholder="Search name / UID…" oninput="renderPlanners()" style="width:160px">
             <select id="p-pos-fil" onchange="renderPlanners()">
               <option value="">All Positions</option>
@@ -7522,6 +7522,83 @@ function renderRegistry(){
 // ══════════════════════════════════════
 // INTERVIEWS & HIRING
 // ══════════════════════════════════════
+
+// ══════════════════════════════════════
+// DECISION REGISTRY → HIRED → CDD MANAGEMENT
+// ══════════════════════════════════════
+let _regHiredView = 'list';
+function setRegHiredView(v){ _regHiredView = v; renderRegistry(); }
+function _regSubTabs(){
+  const b=(id,label)=>`<div class="decision-tab ${_regHiredView===id?'active':''}" onclick="setRegHiredView('${id}')">${label}</div>`;
+  return `<div style="grid-column:1/-1;display:flex;gap:8px;align-items:center"><div class="decision-tabs">${b('list','🟢 Hired')}${b('cdd','📅 CDD Management')}</div></div>`;
+}
+function _ordinal(n){ return n===1?'1st':n===2?'2nd':n===3?'3rd':n+'th'; }
+function _cddData(){
+  const today = todayCalendarDate();
+  const cdd=[], cdi=[];
+  PLANNERS.forEach(p=>{
+    if((p.status||'active')!=='active') return;
+    const evs = (typeof getContractEvents==='function' ? getContractEvents(p) : []).slice().sort((a,b)=>(a.date||'').localeCompare(b.date||''));
+    if(!evs.length) return;
+    const last = evs[evs.length-1];
+    const name = `${p.firstName||''} ${p.lastName||''}`.trim();
+    if(last.contractEventType==='cdd_start'||last.contractEventType==='cdd_renewal'){
+      const stage = evs.filter(e=>(e.contractEventType==='cdd_start'||e.contractEventType==='cdd_renewal')&&e.date<=last.date).length;
+      const dur = parseInt(last.cddDuration||3);
+      const end = last.endDate||addMonthsToDate(last.date,dur);
+      cdd.push({uid:p.uid,name,position:p.position||'—',stage,start:last.date,end,dur,days:daysBetween(today,end)});
+    } else if(last.contractEventType==='cdi_start'||last.contractEventType==='cdi_direct'){
+      const trialEnd = addDaysToDate(last.date,45);
+      const days = daysBetween(today,trialEnd);
+      if(days>=0) cdi.push({uid:p.uid,name,position:p.position||'—',start:last.date,end:trialEnd,days,direct:last.contractEventType==='cdi_direct'});
+    }
+  });
+  cdd.sort((a,b)=>a.days-b.days); cdi.sort((a,b)=>a.days-b.days);
+  return {cdd,cdi};
+}
+function _cddChip(days){
+  if(days<0) return `<span style="background:#FEE2E2;color:#B91C1C;border-radius:10px;padding:2px 9px;font-size:10px;font-weight:700">Ended ${Math.abs(days)} d ago</span>`;
+  const c = days<=7 ? ['#FEE2E2','#B91C1C'] : days<=30 ? ['#FEF3C7','#92400E'] : ['#DCFCE7','#166534'];
+  return `<span style="background:${c[0]};color:${c[1]};border-radius:10px;padding:2px 9px;font-size:10px;font-weight:700">${days} day${days!==1?'s':''} left</span>`;
+}
+function _cddCard(label,val,color){
+  return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:12px 16px;min-width:140px;flex:1"><div style="font-size:9px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text3)">${label}</div><div style="font-size:24px;font-weight:700;color:${color||'var(--navy)'};margin-top:2px">${val}</div></div>`;
+}
+function _cddManagementHTML(){
+  const d=_cddData();
+  const first=d.cdd.filter(x=>x.stage===1).length, second=d.cdd.filter(x=>x.stage>=2).length;
+  const soon=d.cdd.filter(x=>x.days>=0&&x.days<=30).length;
+  const urgent=d.cdd.filter(x=>x.days<=7).length;
+  const th='style="text-align:left;padding:8px 10px;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--text3);border-bottom:1px solid var(--border)"';
+  const td='style="padding:8px 10px;font-size:12px;border-bottom:1px solid var(--border)"';
+  const cddRows = d.cdd.map(x=>`<tr><td ${td}><b>${x.name}</b> <span style="color:var(--text3)">(${x.uid})</span></td><td ${td}>${x.position}</td><td ${td}><span style="background:${x.stage===1?'#DBEAFE':'#EDE9FE'};color:${x.stage===1?'#1D4ED8':'#6D28D9'};border-radius:10px;padding:2px 9px;font-size:10px;font-weight:700">${_ordinal(x.stage)} CDD</span></td><td ${td}>${fmtDate(x.start)}</td><td ${td}>${x.dur} m</td><td ${td}><b>${fmtDate(x.end)}</b></td><td ${td}>${_cddChip(x.days)}</td></tr>`).join('');
+  const cdiRows = d.cdi.map(x=>`<tr><td ${td}><b>${x.name}</b> <span style="color:var(--text3)">(${x.uid})</span></td><td ${td}>${x.position}</td><td ${td}>${x.direct?'Direct CDI':'CDI'}</td><td ${td}>${fmtDate(x.start)}</td><td ${td}><b>${fmtDate(x.end)}</b></td><td ${td}>${_cddChip(x.days)}</td></tr>`).join('');
+  const empty=(t)=>`<div style="padding:18px;text-align:center;color:var(--text3);font-size:12px">${t}</div>`;
+  return `<div style="grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap">
+      ${_cddCard('Active CDD',d.cdd.length)}${_cddCard('1st CDD',first,'#1D4ED8')}${_cddCard('2nd CDD+',second,'#6D28D9')}
+      ${_cddCard('Ending ≤ 30 days',soon,'#B45309')}${_cddCard('Ending ≤ 7 days / overdue',urgent,'#B91C1C')}${_cddCard('CDI in trial (45 d)',d.cdi.length,'#0E7490')}
+    </div>
+    <div style="grid-column:1/-1;background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <div style="padding:10px 14px;font-weight:700;font-size:12px;color:var(--navy);border-bottom:1px solid var(--border)">📅 CDD employees — expected end of contract</div>
+      ${d.cdd.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}>Employee</th><th ${th}>Position</th><th ${th}>Contract</th><th ${th}>Start</th><th ${th}>Duration</th><th ${th}>Expected end</th><th ${th}>Time left</th></tr></thead><tbody>${cddRows}</tbody></table></div>`:empty('No active CDD employees.')}
+    </div>
+    <div style="grid-column:1/-1;background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <div style="padding:10px 14px;font-weight:700;font-size:12px;color:var(--navy);border-bottom:1px solid var(--border)">✅ CDI employees — trial (essai) period ending (45 days)</div>
+      ${d.cdi.length?`<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse"><thead><tr><th ${th}>Employee</th><th ${th}>Position</th><th ${th}>Contract</th><th ${th}>CDI start</th><th ${th}>Trial ends</th><th ${th}>Time left</th></tr></thead><tbody>${cdiRows}</tbody></table></div>`:empty('No CDI employee is currently in the trial period.')}
+    </div>`;
+}
+const _regBase = renderRegistry;
+renderRegistry = function(){
+  const grid=document.getElementById('registry-grid');
+  if(!grid) return;
+  grid.style.alignContent='start';
+  const typeF=document.getElementById('reg-type-fil')?.value||'';
+  if(typeF!=='hired'){ _regBase(); return; }
+  if(_regHiredView==='cdd'){ grid.innerHTML = _regSubTabs()+_cddManagementHTML(); return; }
+  _regBase();
+  grid.insertAdjacentHTML('afterbegin',_regSubTabs());
+};
+
 let _hiringTab = 'ops';
 let _hiringRecords = [];   // cached from Firestore
 let _hiringEditId = null;  // null = new, else doc id
@@ -8457,10 +8534,10 @@ function _renderContractHistory(p){
       const badge=ev.status==='active'?'<span class="contract-badge cb-active">Active</span>':'<span class="contract-badge cb-ended">Ended</span>';
       detail=`<div class="contract-dates">Start: <b>${fmtDate(ev.date)}</b> · End: <b>${fmtDate(end)}</b> · Duration: <b>${ev.cddDuration||'?'} months</b></div>${badge}`;
     } else if(ev.contractEventType==='cdi_direct'){
-      const trialEnd=addMonthsToDate(ev.date,3);
+      const trialEnd=addDaysToDate(ev.date,45);
       detail=`<div class="contract-dates">From: <b>${fmtDate(ev.date)}</b> · Trial ends: <b>${fmtDate(trialEnd)}</b></div><span class="contract-badge cb-cdi">Direct CDI</span>`;
     } else if(ev.contractEventType==='cdi_start'){
-      const trialEnd=addMonthsToDate(ev.date,3);
+      const trialEnd=addDaysToDate(ev.date,45);
       detail=`<div class="contract-dates">From: <b>${fmtDate(ev.date)}</b> · Trial ends: <b>${fmtDate(trialEnd)}</b></div><span class="contract-badge cb-cdi">Permanent</span>`;
     } else if(ev.contractEventType==='cdd_end'){
       detail=`<div class="contract-dates">Ended: <b>${fmtDate(ev.date)}</b></div><span class="contract-badge cb-ended">Ended</span>`;
