@@ -404,7 +404,7 @@ tbody tr:hover td{background:var(--bg3)}
 .h-table tr:hover td{background:var(--bg2)}
 .h-score-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px}
 .h-pass{background:#DCFCE7;color:#16A34A}.h-maybe{background:#FFFBEB;color:#B45309}.h-fail{background:#FEF2F2;color:#DC2626}
-.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}.h-noshow{background:#F3F4F6;color:#6B7280;font-style:italic}.h-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.h-scroll .h-table thead th{position:sticky;top:0;z-index:3}.h-dup{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;background:#FEF3C7;color:#92400E;white-space:nowrap;vertical-align:middle}.h-dup-pass{background:#FEE2E2;color:#B91C1C}#org-viewport{overflow:auto}#org-sizer{position:relative;margin:0 auto}#org-scaler{position:absolute;left:0;top:0;transform-origin:0 0}
+.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}.h-noshow{background:#F3F4F6;color:#6B7280;font-style:italic}.h-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.h-scroll .h-table thead th{position:sticky;top:0;z-index:3}.h-dup{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;background:#FEF3C7;color:#92400E;white-space:nowrap;vertical-align:middle}.h-dup-pass{background:#FEE2E2;color:#B91C1C}.modal-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:700;color:var(--navy);margin-bottom:14px}.modal-close{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:20px;line-height:1;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center}.modal-close:hover{background:#FEE2E2;border-color:#FCA5A5;color:#B91C1C}#org-viewport{overflow:auto}#org-sizer{position:relative;margin:0 auto}#org-scaler{position:absolute;left:0;top:0;transform-origin:0 0}
 .h-score-inp{width:36px;text-align:center;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--text)}
 .h-score-calc{font-weight:700;color:var(--accent);min-width:24px;display:inline-block}
 .h-final-score{font-size:15px;font-weight:800;color:var(--accent)}
@@ -1648,13 +1648,14 @@ tbody tr:hover td{background:var(--bg3)}
 </div>
 
 <!-- Assignment Modal -->
-<div class="mbg" id="modal-former">
+<div class="mbg" id="modal-former" onclick="if(event.target===this)closeModal('modal-former')">
   <div class="modal" style="width:640px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column">
     <div class="modal-hdr"><span>📜 Assignment history — former planners</span><button class="modal-close" onclick="closeModal('modal-former')">×</button></div>
     <p style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.5">Planners who resigned, were terminated or were promoted away. They stay out of the cards and the shift lists. Their pools are kept only for the yearly pool retention.</p>
     <div id="former-count" style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:6px"></div>
     <input id="former-search" type="search" placeholder="🔍 Search name or UID…" oninput="renderFormerList()" style="width:100%;height:30px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--r);font-size:12px;font-family:inherit;margin-bottom:10px">
     <div id="former-list" style="flex:1;overflow-y:auto"></div>
+    <div class="ma" style="margin-top:12px;border-top:1px solid var(--border);padding-top:12px"><button class="btn" onclick="closeModal('modal-former')">Close</button></div>
   </div>
 </div>
 
@@ -2261,13 +2262,19 @@ function renderFormerList(){
     return `<div style="display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--border);border-radius:8px;margin-bottom:6px;background:var(--bg2)">
       <div style="flex:1;min-width:0">
         <div style="font-weight:700;font-size:12px">${p.firstName||''} ${p.lastName||''} <span style="font-family:monospace;font-size:9px;color:var(--accent)">${p.uid}</span></div>
-        <div style="font-size:10px;color:var(--text3)">${statusOf(p)} · ${p.position||'—'}</div>
+        <div style="font-size:10px;color:var(--text3)">${statusOf(p)}${statusOf(p).includes('→') ? '' : ' · '+(p.position||'—')}</div>
         <div>${pills}</div>
       </div>
       <button class="btn sm primary" onclick="openAssignModal('${p.uid}')">Pools</button>
     </div>`;
   }).join('');
 }
+
+document.addEventListener('keydown', e=>{
+  if(e.key!=='Escape') return;
+  const a=document.getElementById('modal-assign'); if(a && a.classList.contains('open')) return;
+  const f=document.getElementById('modal-former'); if(f && f.classList.contains('open')) closeModal('modal-former');
+});
 
 // ── Assignment modal — multi-pool ──
 let _assignUID = '';
