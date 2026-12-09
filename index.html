@@ -404,7 +404,7 @@ tbody tr:hover td{background:var(--bg3)}
 .h-table tr:hover td{background:var(--bg2)}
 .h-score-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px}
 .h-pass{background:#DCFCE7;color:#16A34A}.h-maybe{background:#FFFBEB;color:#B45309}.h-fail{background:#FEF2F2;color:#DC2626}
-.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}
+.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}.h-noshow{background:#F3F4F6;color:#6B7280;font-style:italic}
 .h-score-inp{width:36px;text-align:center;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--text)}
 .h-score-calc{font-weight:700;color:var(--accent);min-width:24px;display:inline-block}
 .h-final-score{font-size:15px;font-weight:800;color:var(--accent)}
@@ -528,6 +528,13 @@ tbody tr:hover td{background:var(--bg3)}
         <div class="sb-item" id="nav-organigram" onclick="showPage('organigram');renderOrganigram()">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="4" rx="1"/><rect x="1" y="17" width="6" height="4" rx="1"/><rect x="9" y="17" width="6" height="4" rx="1"/><rect x="17" y="17" width="6" height="4" rx="1"/><path d="M12 6v4M4 17v-4h16v4"/></svg>
           Organigram
+        </div>
+      </div>
+      <div class="sb-section">
+        <div class="sb-lbl">Analytics</div>
+        <div class="sb-item" id="nav-distribution" onclick="showPage('distribution');renderFTEDistribution()">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/><path d="M21 21v-2a4 4 0 0 0-3-3.85"/></svg>
+          Distribution
         </div>
       </div>
       <div class="sb-section">
@@ -884,11 +891,16 @@ tbody tr:hover td{background:var(--bg3)}
           <div class="upload-tab active" id="tttab-turnaround" onclick="switchTTTab('turnaround')">📊 FTE Turnaround</div>
           <div class="upload-tab" id="tttab-required" onclick="switchTTTab('required')">🧮 FTE Required Analysis</div>
           <div class="upload-tab" id="tttab-dashboard" onclick="switchTTTab('dashboard')">📈 Dashboard</div>
-          <div class="upload-tab" id="tttab-distribution" onclick="switchTTTab('distribution')">👥 Distribution &amp; Assignment</div>
         </div>
         <div style="padding:16px 20px;flex:1;overflow-y:auto" id="tt-body">
           <div style="text-align:center;padding:60px;color:var(--text3)">Loading…</div>
         </div>
+      </div>
+
+      <!-- ══ DISTRIBUTION PAGE ══ -->
+      <div class="page" id="page-distribution">
+        <div class="page-hdr"><h2>Distribution &amp; Assignment</h2></div>
+        <div style="flex:1;overflow-y:auto;padding:0" id="distribution-page-body"></div>
       </div>
 
       <!-- ══ LEAVES PAGE ══ -->
@@ -1889,7 +1901,8 @@ async function deletePool(i){
 // FTE DISTRIBUTION & ASSIGNMENT
 // ══════════════════════════════════════
 function renderFTEDistribution(){
-  const body = document.getElementById('tt-body');
+  // support both the TT-body (legacy) and the standalone distribution page
+  let body = document.getElementById('distribution-page-body') || document.getElementById('tt-body');
   if(!body) return;
 
   // Active-only checkbox (inside the tab; default true on first render)
@@ -2147,7 +2160,7 @@ async function saveAssignRow(){
   document.getElementById('assign-row-editor').style.display='none';
   _renderAssignmentsList(_assignUID);
   toast('Saved ✓');
-  if(currentTTTab==='distribution') renderFTEDistribution();
+  const dp=document.getElementById('distribution-page-body'); if(dp) {const b=document.getElementById('tt-body'); if(b&&b.contains(dp)) dp.remove();}
 }
 async function saveAssignModal(){
   closeModal('modal-assign');
@@ -2201,6 +2214,7 @@ function showPage(id){
   if(id==='settings') switchSettingsTab(_currentSettingsTab||'year');
   if(id==='turnaround'){ _initTTYear(); loadFTEData().then(()=>switchTTTab(currentTTTab||'turnaround')); }
   if(id==='leaves') renderLeaves();
+  if(id==='distribution') renderFTEDistribution();
   if(id==='hiring') renderHiring();
   if(id==='workload') renderWorkload();
 }
@@ -4650,7 +4664,7 @@ let currentTTTab = 'turnaround';
 async function switchTTTab(tab){
   await flushFirebaseWrites();
   currentTTTab = tab;
-  ['turnaround','required','dashboard','distribution'].forEach(t=>{
+  ['turnaround','required','dashboard'].forEach(t=>{
     document.getElementById('tttab-'+t)?.classList.toggle('active', t===tab);
   });
   const addBtn=document.getElementById('btn-add-terminal');
@@ -4660,10 +4674,9 @@ async function switchTTTab(tab){
   if(addBtn)  addBtn.style.display  = tab==='turnaround'?'':'none';
   if(cfBtn)   cfBtn.style.display   = tab==='required'?'':'none';
   if(saveBtn) saveBtn.style.display = tab==='required'?'':'none';
-  if(yearSel) yearSel.style.display = (tab==='dashboard'||tab==='distribution')?'none':'';
+  if(yearSel) yearSel.style.display = tab==='dashboard'?'none':'';
   if(tab==='turnaround') renderTurnaround();
   else if(tab==='required'){ FTE_REQ_DATA._loaded=false; renderFTERequired(); }
-  else if(tab==='distribution') renderFTEDistribution();
   else renderFTEDashboard();
 }
 
@@ -7303,18 +7316,22 @@ function renderHiringTable(){
     else if(dec==='Hired') decClass='h-hired';
     else if(dec==='Retained') decClass='h-retained';
     else if(dec==='Rejected') decClass='h-fail';
+    else if(dec==='Did not show up') decClass='h-noshow';
 
-    html+=`<tr>
+    // For no-show: show record but zero out scores visually
+    const isNoShow = dec==='Did not show up';
+
+    html+=`<tr${isNoShow?' style="opacity:.6"':''}>`;
       <td class="td-name">${r.name||'—'}</td>
       <td>${r.date||'—'}</td>`;
     scores.forEach(s=>{
-      const sc = typeof s==='number'?s:null;
+      const sc = isNoShow ? null : (typeof s==='number'?s:null);
       const bg = sc===1?'#DCFCE7':sc===2?'#FFFBEB':sc===3?'#FEE2E2':'';
       const col = sc===1?'#16A34A':sc===2?'#B45309':sc===3?'#DC2626':'';
       html+=`<td style="font-size:12px;font-weight:700;background:${bg};color:${col}">${sc===null?'—':sc}</td>`;
     });
-    const scoreColor = total>26?'#DC2626':total>0?'#16A34A':'var(--text3)';
-    html+=`<td><span class="h-final-score" style="color:${scoreColor}">${total||0}</span></td>
+    const scoreColor = isNoShow?'var(--text3)':total>26?'#DC2626':total>0?'#16A34A':'var(--text3)';
+    html+=`<td><span class="h-final-score" style="color:${scoreColor}">${isNoShow?'—':total||0}</span></td>
       <td>${dec?`<span class="h-score-badge ${decClass}">${dec}</span>`:'—'}</td>
       <td style="text-align:left;max-width:200px;white-space:pre-wrap;word-break:break-word;font-size:11px;color:var(--text2)">${r.comments||''}</td>
       <td style="white-space:nowrap">
@@ -7354,7 +7371,7 @@ function editHiringRecord(id){
 
 function _buildHiringDecisionSelect(type, selected=''){
   const sel = document.getElementById('h-decision');
-  const opts = type==='ops' ? ['Passed','Rejected','Hired'] : ['Retained','Rejected'];
+  const opts = type==='ops' ? ['Passed','Rejected','Hired','Did not show up'] : ['Retained','Rejected','Did not show up'];
   sel.innerHTML = '<option value="">— Select —</option>' + opts.map(o=>`<option value="${o}"${o===selected?' selected':''}>${o}</option>`).join('');
 }
 
