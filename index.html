@@ -1741,8 +1741,9 @@ async function doLogin(){
   const p = document.getElementById('l-pass').value;
   const err = document.getElementById('l-err');
   err.textContent = '';
-  try{ await auth.signInWithEmailAndPassword(e,p); }
-  catch(ex){ err.textContent = ex.message.replace('Firebase:','').replace(/\(.*\)/,'').trim(); }
+  err.style.color='#64748B'; err.textContent='Signing in…';
+  try{ await Promise.race([auth.signInWithEmailAndPassword(e,p), new Promise((_,rej)=>setTimeout(()=>rej({code:'timeout',message:'No response from Firebase after 15s (network, firewall or blocked domain)'}),15000))]); err.textContent=''; }
+  catch(ex){ err.style.color=''; err.textContent = (ex.code||'error')+' — '+String(ex.message||'').replace('Firebase:','').trim(); }
 }
 async function doLogout(){ await auth.signOut(); }
 document.getElementById('l-pass').addEventListener('keydown', e=>{ if(e.key==='Enter') doLogin(); });
