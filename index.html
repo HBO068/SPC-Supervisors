@@ -2124,7 +2124,7 @@ async function _deleteAssignRow(uid,i){
   list.splice(i,1);
   await saveAssignment(uid,{assignments:list});
   _renderAssignmentsList(uid);
-  if(currentTTTab==='distribution') renderFTEDistribution();
+  if(document.getElementById('page-distribution')?.classList.contains('active')) renderFTEDistribution();
 }
 let _assignRowIdx=-1;
 function _openAssignRowModal(uid,idx,asgn){
@@ -2160,11 +2160,11 @@ async function saveAssignRow(){
   document.getElementById('assign-row-editor').style.display='none';
   _renderAssignmentsList(_assignUID);
   toast('Saved ✓');
-  const dp=document.getElementById('distribution-page-body'); if(dp) {const b=document.getElementById('tt-body'); if(b&&b.contains(dp)) dp.remove();}
+  if(document.getElementById('page-distribution')?.classList.contains('active')) renderFTEDistribution();
 }
 async function saveAssignModal(){
   closeModal('modal-assign');
-  if(currentTTTab==='distribution') renderFTEDistribution();
+  if(document.getElementById('page-distribution')?.classList.contains('active')) renderFTEDistribution();
 }
 
 // ── Hiring need dashboard — MAIN only counts toward target ──
