@@ -404,7 +404,7 @@ tbody tr:hover td{background:var(--bg3)}
 .h-table tr:hover td{background:var(--bg2)}
 .h-score-badge{display:inline-block;padding:2px 8px;border-radius:10px;font-weight:700;font-size:11px}
 .h-pass{background:#DCFCE7;color:#16A34A}.h-maybe{background:#FFFBEB;color:#B45309}.h-fail{background:#FEF2F2;color:#DC2626}
-.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}.h-noshow{background:#F3F4F6;color:#6B7280;font-style:italic}.h-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.h-scroll .h-table thead th{position:sticky;top:0;z-index:3}.h-dup{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;background:#FEF3C7;color:#92400E;white-space:nowrap;vertical-align:middle}.h-dup-pass{background:#FEE2E2;color:#B91C1C}.modal-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:700;color:var(--navy);margin-bottom:14px}.modal-close{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:20px;line-height:1;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center}.modal-close:hover{background:#FEE2E2;border-color:#FCA5A5;color:#B91C1C}#org-viewport{overflow:auto}#org-sizer{position:relative;margin:0 auto}#org-scaler{position:absolute;left:0;top:0;transform-origin:0 0}
+.h-hired{background:#DBEAFE;color:#1D4ED8}.h-retained{background:#F0FDF4;color:#16A34A}.h-noshow{background:#F3F4F6;color:#6B7280;font-style:italic}.h-scroll{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}.h-scroll .h-table thead th{position:sticky;top:0;z-index:3}.h-dup{display:inline-block;margin-left:6px;font-size:9px;font-weight:700;padding:1px 6px;border-radius:8px;background:#FEF3C7;color:#92400E;white-space:nowrap;vertical-align:middle}.h-dup-pass{background:#FEE2E2;color:#B91C1C}.modal-hdr{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15px;font-weight:700;color:var(--navy);margin-bottom:14px}.modal-close{flex-shrink:0;width:32px;height:32px;border-radius:50%;border:1px solid var(--border2);background:var(--bg2);color:var(--text2);font-size:20px;line-height:1;cursor:pointer;font-family:inherit;display:flex;align-items:center;justify-content:center}.modal-close:hover{background:#FEE2E2;border-color:#FCA5A5;color:#B91C1C}#org-viewport{overflow:auto}#org-sizer{position:relative;margin:0 auto}#org-scaler{position:absolute;left:0;top:0;transform-origin:0 0}#page-planners .page-hdr{row-gap:10px}#page-planners .page-hdr>div:first-child{flex:1 1 100%!important;gap:18px!important;align-items:center}#page-planners .page-hdr h2{white-space:nowrap;flex:0 0 auto}#page-planners .page-hdr .decision-tabs{padding:0;background:none;border:0}#page-planners .page-hdr .filter-bar{flex:0 1 auto;flex-wrap:wrap;align-items:center}#page-planners .page-hdr .emp-summary-strip{flex:1 1 100%}
 .h-score-inp{width:36px;text-align:center;border:1px solid var(--border);border-radius:4px;padding:2px 4px;font-size:11px;background:var(--bg);color:var(--text)}
 .h-score-calc{font-weight:700;color:var(--accent);min-width:24px;display:inline-block}
 .h-final-score{font-size:15px;font-weight:800;color:var(--accent)}
@@ -1929,6 +1929,7 @@ function renderFTEDistribution(){
   const daTab = document.getElementById('da-current-tab')?.value || 'shift';
   body.innerHTML = _buildDistributionShell(daTab);
   if(daTab==='shift') _renderShiftAssignment();
+  else if(daTab==='retention') _renderPoolRetentionTab();
   else _renderTerminalAssignment();
 }
 
@@ -1937,6 +1938,7 @@ function _buildDistributionShell(activeTab){
     <div style="display:flex;gap:0;border-bottom:2px solid var(--border);margin-bottom:16px">
       <div class="upload-tab ${activeTab==='shift'?'active':''}" style="font-size:12px" onclick="_switchDistTab('shift')">👥 Shift Assignment</div>
       <div class="upload-tab ${activeTab==='terminal'?'active':''}" style="font-size:12px" onclick="_switchDistTab('terminal')">🗂️ Terminal Assignment</div>
+      <div class="upload-tab ${activeTab==='retention'?'active':''}" style="font-size:12px" onclick="_switchDistTab('retention')">📉 Pool Retention</div>
     </div>
     <input type="hidden" id="da-current-tab" value="${activeTab}">
     <div id="da-tab-body"></div>`;
@@ -1946,11 +1948,12 @@ function _switchDistTab(tab){
   const inp = document.getElementById('da-current-tab');
   if(inp) inp.value = tab;
   document.querySelectorAll('#distribution-page-body .upload-tab, #tt-body .upload-tab').forEach(t=>{
-    t.classList.toggle('active', t.textContent.toLowerCase().includes(tab==='shift'?'shift':'terminal'));
+    t.classList.toggle('active', t.textContent.toLowerCase().includes(tab==='shift'?'shift':tab==='retention'?'retention':'terminal'));
   });
   const body = document.getElementById('da-tab-body');
   if(!body) return;
   if(tab==='shift') _renderShiftAssignment();
+  else if(tab==='retention') _renderPoolRetentionTab();
   else _renderTerminalAssignment();
 }
 
@@ -2080,7 +2083,7 @@ function _renderTerminalAssignment(){
     const shiftChip = shift
       ? `<span style="background:rgba(0,197,176,.18);color:var(--accent);border-radius:10px;padding:2px 10px;font-size:10px;font-weight:800">Shift ${shift}</span>`
       : `<span style="background:rgba(220,38,38,.1);color:#C8303A;border-radius:10px;padding:2px 10px;font-size:10px">No shift</span>`;
-    const blocks = getAssignments(p.uid).map(a=>{
+    const blocks = _eraEntries(p.uid,'sup').map(({a})=>{
       const pool = POOLS.find(x=>x.id===a.poolId);
       if(!pool || !(a.terminals||[]).length) return '';
       const tags = a.terminals.map(t=>`<span style="background:${pool.color||'#334155'}18;border:1px solid ${pool.color||'#334155'}44;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:600">${t}</span>`).join('');
@@ -2089,7 +2092,7 @@ function _renderTerminalAssignment(){
     return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;min-width:260px;flex:1 1 260px;max-width:420px">
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
         <div><div style="font-weight:700;font-size:13px">${p.firstName} ${p.lastName}</div><div style="font-family:monospace;font-size:9px;color:var(--accent);margin-top:1px">${p.uid}</div></div>
-        <button class="btn sm" onclick="openAssignModal('${p.uid}')" title="Edit assignments" style="flex-shrink:0">···</button>
+        <button class="btn sm" onclick="openAssignModal('${p.uid}','sup')" title="Edit assignments" style="flex-shrink:0">···</button>
       </div>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:6px">${shiftChip}<span style="font-size:10px;color:var(--text3)">👤 ${mgrName}</span></div>
       ${blocks || '<div style="font-size:10px;color:var(--text3);font-style:italic;margin-top:6px">No terminals</div>'}
@@ -2129,11 +2132,7 @@ function _renderTerminalAssignment(){
       <button class="btn sm" onclick="openFormerList()">📜 Assignment history · former planners</button>
     </div>
     ${html||'<div style="text-align:center;padding:40px;color:var(--text3)">No active planners found</div>'}
-    <div style="margin-top:8px">
-      <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention — All SPC</div>
-      ${_poolRetentionCards()}
-      <div style="font-size:9px;color:var(--text3);margin-top:6px;line-height:1.5">All-time, no year. Assigned = everyone ever assigned to the pool (current and former, counted once). Retention = 1 − resigned ÷ assigned. Attrition = resignations. Growth = promotions (including to supervisor). Dismissal = terminations.</div>
-    </div>`;
+  `;
 }
 
 // ══════════════════════════════════════
@@ -2190,7 +2189,7 @@ function _personOutcome(p){
   h.forEach(e=>{
     if(!e||!e.date) return;
     if(e.type==='resigned'||e.type==='terminated') ev.push({k:e.type,d:String(e.date)});
-    else if(e.type==='promoted' && e.fromPosition && e.toPosition && e.toPosition!==e.fromPosition && _SHIFT_POS.includes(e.fromPosition)) ev.push({k:'promoted',d:String(e.date)});
+    else if(e.type==='promoted' && e.fromPosition && e.toPosition && e.toPosition!==e.fromPosition && e.fromPosition==='Operations Planner') ev.push({k:'promoted',d:String(e.date)});
   });
   ev.sort((x,y)=>x.d.localeCompare(y.d));
   if(ev.length) return ev[0].k;
@@ -2202,7 +2201,8 @@ function computePoolRetentionAll(){
     let assigned=0,resigned=0,terminated=0,promoted=0;
     PLANNERS.forEach(p=>{
       if(!p.uid) return;
-      const asn=getAssignments(p.uid);
+      if(p.position==='Planning Supervisor' && (p.status||'active')==='active' && !_wasOpsPlanner(p)) return;
+      const asn=getAssignments(p.uid).filter(a=>a.era!=='sup');
       if(!asn.some(filterFn)) return;
       assigned++;
       const o=_personOutcome(p);
@@ -2234,6 +2234,67 @@ function _poolRetentionCards(){
   </div>`;
   };
   return `<div style="margin-bottom:10px;display:flex;max-width:340px">${card(rows[0])}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${rows.slice(1).map(card).join('')}</div>`;
+}
+
+// ── Pool Retention tab ──
+function _retTone(v){ return v>=85 ? ['#16A34A','#DCFCE7'] : v>=70 ? ['#D97706','#FEF3C7'] : ['#DC2626','#FEE2E2']; }
+function _retRing(pct, color, size, thick, big){
+  const deg = Math.max(0,Math.min(100,pct))*3.6;
+  return `<div style="width:${size}px;height:${size}px;border-radius:50%;background:conic-gradient(${color} ${deg}deg,rgba(148,163,184,.25) 0);display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 4px 14px ${color}33">
+    <div style="width:${size-thick*2}px;height:${size-thick*2}px;border-radius:50%;background:var(--ring-bg,#fff);display:flex;flex-direction:column;align-items:center;justify-content:center">
+      <div style="font-size:${big}px;font-weight:800;line-height:1;color:var(--ring-fg,#0C1E2E)">${pct}<span style="font-size:${Math.round(big*.5)}px">%</span></div>
+      <div style="font-size:${Math.max(8,Math.round(big*.38))}px;letter-spacing:.08em;text-transform:uppercase;opacity:.6;margin-top:3px">retained</div>
+    </div></div>`;
+}
+function _retBar(label, pct, count, word, color){
+  return `<div style="margin-top:8px">
+    <div style="display:flex;justify-content:space-between;font-size:10px;margin-bottom:3px"><span style="font-weight:700;color:${color}">${label}</span><span style="opacity:.75">${count} ${word} · <b>${pct}%</b></span></div>
+    <div style="height:6px;border-radius:6px;background:rgba(148,163,184,.25);overflow:hidden"><div style="width:${Math.min(100,pct)}%;height:100%;border-radius:6px;background:${color}"></div></div>
+  </div>`;
+}
+function _renderPoolRetentionTab(){
+  const body = document.getElementById('da-tab-body');
+  if(!body) return;
+  if(!POOLS.length){ body.innerHTML='<p style="color:var(--text3);font-size:12px;padding:20px 0">Define pools in Settings → Pools &amp; Terminals first.</p>'; return; }
+  const rows = computePoolRetentionAll();
+  const all = rows[0], pools = rows.slice(1);
+  const tone = _retTone(all.retention);
+  const stat = (n,l,c)=>`<div style="background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:10px 16px;min-width:96px"><div style="font-size:22px;font-weight:800;color:${c}">${n}</div><div style="font-size:9px;letter-spacing:.08em;text-transform:uppercase;opacity:.7;margin-top:2px">${l}</div></div>`;
+  const hero = `<div style="--ring-bg:#0C1E2E;--ring-fg:#fff;position:relative;overflow:hidden;background:linear-gradient(135deg,#061B2C 0%,#0A304B 55%,#0D4568 100%);color:#fff;border-radius:18px;padding:22px 26px;display:flex;align-items:center;gap:28px;flex-wrap:wrap;box-shadow:0 10px 30px rgba(6,27,44,.25)">
+    <div style="position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:radial-gradient(circle,rgba(0,197,176,.28),transparent 70%)"></div>
+    ${_retRing(all.retention, tone[0]==='#DC2626'?'#F87171':tone[0]==='#D97706'?'#FBBF24':'#4ADE80', 150, 16, 34)}
+    <div style="flex:1;min-width:240px;position:relative">
+      <div style="font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#5EEAD4">All SPC · Pool Retention</div>
+      <div style="font-size:13px;opacity:.75;margin:4px 0 14px">${all.assigned} planners ever assigned across ${pools.length} pools · retention = 1 − resigned ÷ assigned</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        ${stat(all.assigned,'Assigned','#fff')}${stat(all.resigned+' · '+all.attrition+'%','Attrition · resigned','#FCA5A5')}${stat(all.promoted+' · '+all.growth+'%','Growth · promoted','#93C5FD')}${stat(all.terminated+' · '+all.dismissal+'%','Dismissal · terminated','#FDBA74')}
+      </div>
+    </div></div>`;
+  const card = r=>{
+    const col = r.pool.color||'#334155', t=_retTone(r.retention);
+    return `<div style="background:var(--bg2);border:1px solid var(--border);border-top:4px solid ${col};border-radius:14px;padding:16px 18px;box-shadow:0 2px 10px rgba(6,27,44,.05)">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px">
+        <div style="display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px"><span style="width:11px;height:11px;border-radius:3px;background:${col}"></span>${r.pool.name}</div>
+        <span style="font-size:10px;font-weight:700;padding:2px 9px;border-radius:10px;background:${t[1]};color:${t[0]}">${r.assigned} assigned</span>
+      </div>
+      ${r.assigned ? `<div style="display:flex;align-items:center;gap:16px">
+        ${_retRing(r.retention,t[0],92,10,20)}
+        <div style="flex:1;min-width:0">
+          ${_retBar('Attrition',r.attrition,r.resigned,'resigned','#DC2626')}
+          ${_retBar('Growth',r.growth,r.promoted,'promoted','#2563EB')}
+          ${_retBar('Dismissal',r.dismissal,r.terminated,'terminated','#D97706')}
+        </div></div>` : '<div style="padding:18px 0;text-align:center;font-size:12px;color:var(--text3)">Nobody assigned yet</div>'}
+    </div>`;
+  };
+  const ranked = pools.filter(r=>r.assigned).slice().sort((a,b)=>b.retention-a.retention);
+  const rank = ranked.length ? `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:14px;padding:16px 20px;margin-top:18px">
+    <div style="font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--accent);margin-bottom:10px">🏆 Pools ranked by retention</div>
+    ${ranked.map((r,i)=>{ const t=_retTone(r.retention); return `<div style="display:flex;align-items:center;gap:10px;margin:7px 0"><span style="width:18px;font-size:11px;font-weight:800;color:var(--text3)">${i+1}</span><span style="width:110px;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px"><span style="width:9px;height:9px;border-radius:2px;background:${r.pool.color||'#334155'}"></span>${r.pool.name}</span><div style="flex:1;height:10px;border-radius:10px;background:rgba(148,163,184,.22);overflow:hidden"><div style="width:${r.retention}%;height:100%;border-radius:10px;background:linear-gradient(90deg,${t[0]}99,${t[0]})"></div></div><span style="width:52px;text-align:right;font-size:12px;font-weight:800;color:${t[0]}">${r.retention}%</span></div>`; }).join('')}
+  </div>` : '';
+  body.innerHTML = `${hero}
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px;margin-top:18px">${pools.map(card).join('')}</div>
+    ${rank}
+    <div style="font-size:10px;color:var(--text3);margin-top:12px;line-height:1.6">All-time figures, no year. Assigned = everyone ever assigned to the pool (current and former, counted once). Attrition = resignations · Growth = promotions out of Operations Planner (including to supervisor) · Dismissal = terminations. Only resignations lower retention. Green ≥ 85% · amber ≥ 70% · red below.</div>`;
 }
 let _prYear = new Date().getFullYear();
 function _poolRetentionYears(){
@@ -2285,9 +2346,9 @@ function _setPoolRetYear(v){
 
 // ── Former planners: keep their pools as history ──
 function _wasPlanner(p){
-  if(_SHIFT_POS.includes(p.position)) return true;
+  if(p.position==='Operations Planner') return true;
   if(getAssignments(p.uid).length) return true;
-  return _hist(p).some(e=>e && [e.position,e.fromPosition,e.toPosition].some(x=>_SHIFT_POS.includes(x)));
+  return _hist(p).some(e=>e && [e.position,e.fromPosition,e.toPosition].some(x=>x==='Operations Planner'));
 }
 function _wasOpsPlanner(p){
   return _hist(p).some(e=>e && e.type==='promoted' && e.fromPosition==='Operations Planner');
@@ -2339,7 +2400,7 @@ function renderFormerList(){
         <div style="font-size:10px;color:var(--text3)">${statusOf(p)}${statusOf(p).includes('→') ? '' : ' · '+(p.position||'—')}</div>
         <div>${pills}</div>
       </div>
-      <button class="btn sm primary" onclick="openAssignModal('${p.uid}')">Pools</button>
+      <button class="btn sm primary" onclick="openAssignModal('${p.uid}','hist')">Pools</button>
     </div>`;
   }).join('');
 }
@@ -2352,7 +2413,17 @@ document.addEventListener('keydown', e=>{
 
 // ── Assignment modal — multi-pool ──
 let _assignUID = '';
-function openAssignModal(uid){
+let _assignCtx = '';
+function _isExPlannerSup(p){ return !!p && p.position==='Planning Supervisor' && _wasOpsPlanner(p); }
+// Which assignment rows to show: supervisor-era rows vs planner-era (history) rows
+function _eraEntries(uid, ctx){
+  const p = PLANNERS.find(x=>x.uid===uid);
+  const list = getAssignments(uid).map((a,i)=>({a,i}));
+  if(ctx==='sup') return _isExPlannerSup(p) ? list.filter(x=>x.a.era==='sup') : list;
+  return list.filter(x=>x.a.era!=='sup');
+}
+function openAssignModal(uid, ctx){
+  _assignCtx = ctx || '';
   _assignUID = uid;
   const p = PLANNERS.find(x=>x.uid===uid);
   document.getElementById('assign-modal-name').textContent = p ? `${p.firstName} ${p.lastName} (${uid})` : uid;
@@ -2360,10 +2431,10 @@ function openAssignModal(uid){
   openModal('modal-assign');
 }
 function _renderAssignmentsList(uid){
-  const list = getAssignments(uid);
+  const list = _eraEntries(uid,_assignCtx);
   const wrap = document.getElementById('assign-modal-body');
   if(!wrap) return;
-  const rows = list.map((a,i)=>{
+  const rows = list.map(({a,i})=>{
     const pool = POOLS.find(x=>x.id===a.poolId);
     const roleColor = a.role==='main'?'#166534':'#92400E';
     const terms = (a.terminals||[]).join(', ')||'—';
@@ -2417,8 +2488,10 @@ async function saveAssignRow(){
   const terminals = Array.from(document.querySelectorAll('#assign-terminals input[type=checkbox]:checked')).map(c=>c.value);
   if(!poolId){ toast('Select a pool','err'); return; }
   const list = getAssignments(_assignUID);
-  if(_assignRowIdx>=0) list[_assignRowIdx]={poolId,role,terminals};
-  else list.push({poolId,role,terminals});
+  const _sp = PLANNERS.find(x=>x.uid===_assignUID);
+  const _era = (_assignCtx==='sup' && _isExPlannerSup(_sp)) ? {era:'sup'} : {};
+  if(_assignRowIdx>=0) list[_assignRowIdx]=Object.assign({},list[_assignRowIdx],{poolId,role,terminals});
+  else list.push(Object.assign({poolId,role,terminals},_era));
   await saveAssignment(_assignUID,{assignments:list});
   document.getElementById('assign-row-editor').style.display='none';
   _renderAssignmentsList(_assignUID);
@@ -6853,12 +6926,26 @@ function renderOrganigram(){
   const activeUids=new Set(active.map(p=>p.uid));
   const roots=active.filter(p=>!p.reportsTo||!activeUids.has(p.reportsTo));
 
+  // Level lanes: people of the same job level sit on the same row, even if they report higher up
+  const _lvl=p=>parseInt(String(p.jobLevel||'').replace(/\D/g,''))||0;
+  const laneDepth={};
+  (function(){
+    const seen=new Set();
+    const walk=(p,d)=>{
+      if(seen.has(p.uid)) return; seen.add(p.uid);
+      const ch=childMap[p.uid]||[];
+      if(ch.length && _lvl(p)>0) laneDepth[_lvl(p)]=Math.max(laneDepth[_lvl(p)]||0,d);
+      ch.forEach(c=>walk(c,d+1));
+    };
+    (roots.length?roots:active).forEach(r=>walk(r,0));
+  })();
+
   function buildNode(p,depth){
     const children=childMap[p.uid]||[];
     const isRoot=depth===0;
     const jl=p.jobLevel?`<span style="font-size:9px;background:var(--accent2);color:#fff;border-radius:3px;padding:1px 5px;margin-left:4px">${p.jobLevel}</span>`:'';
     let html=`<div class="org-branch">
-      <div class="org-node${isRoot?' org-root-highlight':''}">
+      <div class="org-node${isRoot?' org-root-highlight':''}" data-lvl="${_lvl(p)}" data-depth="${depth}" data-kids="${children.length?1:0}">
         <div class="org-node-name">${p.firstName||''} ${p.lastName||''}${jl}</div>
         <div style="font-size:9px;color:var(--text3);margin-bottom:4px">${p.uid}</div>
         ${posBadge(p.position)}
@@ -6873,7 +6960,8 @@ function renderOrganigram(){
       html+=`<div class="org-v-line"></div>
       <div class="org-h-wrap" style="--count:${children.length}">`;
       children.forEach(c=>{
-        html+=`<div style="display:flex;flex-direction:column;align-items:center">
+        const _lane = !(childMap[c.uid]||[]).length && _lvl(c)>0 && laneDepth[_lvl(c)]!==undefined && (depth+1)<laneDepth[_lvl(c)] ? _lvl(c) : 0;
+        html+=`<div style="display:flex;flex-direction:column;align-items:center"${_lane?` data-lane="${_lane}"`:''}>
           <div class="org-branch-line"></div>
           ${buildNode(c,depth+1)}
         </div>`;
@@ -6899,6 +6987,19 @@ function renderOrganigram(){
     <button class="btn sm" onclick="_orgZoom(0.15)" title="Zoom in">+</button>
     <button class="btn sm" onclick="_orgAdj=1;_orgFit()">Fit</button>
   </div><div id="org-viewport"><div id="org-sizer"><div id="org-scaler">${html}</div></div></div>`;
+
+  // Push level-lane people down to the row of their level (longer connector line)
+  el.querySelectorAll('[data-lane]').forEach(col=>{
+    const lvl=col.getAttribute('data-lane');
+    const node=col.querySelector('.org-node'); if(!node) return;
+    const refs=[...el.querySelectorAll('.org-node[data-lvl="'+lvl+'"][data-kids="1"]')];
+    if(!refs.length) return;
+    const maxD=Math.max(...refs.map(r=>+r.getAttribute('data-depth')));
+    const ref=refs.find(r=>+r.getAttribute('data-depth')===maxD);
+    const extra=ref.getBoundingClientRect().top-node.getBoundingClientRect().top;
+    const bl=col.querySelector('.org-branch-line');
+    if(extra>1 && bl) bl.style.height=(20+extra)+'px';
+  });
 
   // Fix horizontal connector lines
   el.querySelectorAll('.org-h-wrap').forEach(wrap=>{
