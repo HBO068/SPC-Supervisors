@@ -7357,7 +7357,7 @@ function renderHiringTable(){
     // For no-show: show record but zero out scores visually
     const isNoShow = dec==='Did not show up';
 
-    html+=`<tr${isNoShow?' style="opacity:.6"':''}>`;
+    html+=`<tr${isNoShow?' style="opacity:.6"':''}>
       <td class="td-name">${r.name||'—'}</td>
       <td>${r.date||'—'}</td>`;
     scores.forEach(s=>{
