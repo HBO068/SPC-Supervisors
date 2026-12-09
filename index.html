@@ -1235,12 +1235,11 @@ tbody tr:hover td{background:var(--bg3)}
         <div style="display:flex;flex-direction:column;height:100%">
           <!-- Settings sub-tabs -->
           <div class="upload-tabs" style="padding:0 20px;flex-shrink:0">
-            <div class="upload-tab active" id="stab-year"     onclick="switchSettingsTab('year')">📅 Working Year</div>
-            <div class="upload-tab"        id="stab-holidays" onclick="switchSettingsTab('holidays')">🕌 Public Holidays</div>
-            <div class="upload-tab"        id="stab-pools"    onclick="switchSettingsTab('pools')">🗂️ Pools &amp; Terminals</div>
+            <div class="upload-tab active" id="stab-year"  onclick="switchSettingsTab('year')">📅 Working Year &amp; Holidays</div>
+            <div class="upload-tab"        id="stab-pools" onclick="switchSettingsTab('pools')">🗂️ Pools &amp; Terminals</div>
           </div>
           <div style="flex:1;overflow-y:auto;padding:20px">
-            <!-- Working Year -->
+            <!-- Working Year + Public Holidays (combined) -->
             <div id="stab-body-year">
               <div class="settings-card">
                 <h3>📅 Working Year</h3>
@@ -1251,9 +1250,6 @@ tbody tr:hover td{background:var(--bg3)}
                   <span style="font-size:11px;color:var(--text3)">Select the year to configure public holidays</span>
                 </div>
               </div>
-            </div>
-            <!-- Public Holidays -->
-            <div id="stab-body-holidays" style="display:none">
               <div class="settings-card">
                 <h3>🕌 Public Holidays — <span id="ph-year-label">2026</span></h3>
                 <p style="font-size:11px;color:var(--text3);margin-bottom:14px">Fixed Moroccan public holidays (click to toggle). Islamic holidays (Eid, etc.) must be added manually each year.</p>
@@ -1978,39 +1974,84 @@ function _renderTerminalAssignment(){
     body.innerHTML='<p style="color:var(--text3);font-size:12px;padding:20px 0">Define pools in Settings → Pools &amp; Terminals first.</p>';
     return;
   }
+
+  // Group planners by shift for display
+  const SHIFT_ORDER = ['A','B','C','D',''];
   const planners = PLANNERS.filter(p=>p.position==='Operations Planner'&&(p.status||'active')==='active');
-  const cards = planners.map(p=>{
+
+  // Build card per planner
+  function _plannerCard(p){
     const shift = getEmployeeShift(p);
     const asnList = getAssignments(p.uid);
-    const shiftChip = shift
-      ? `<span style="background:rgba(0,197,176,.15);color:var(--accent);border-radius:12px;padding:1px 8px;font-size:10px;font-weight:700">Shift ${shift}</span>`
-      : `<span style="background:rgba(220,38,38,.1);color:#C8303A;border-radius:12px;padding:1px 8px;font-size:10px">No shift</span>`;
-    const poolDots = asnList.map(a=>{
-      const pool = POOLS.find(x=>x.id===a.poolId);
-      if(!pool) return '';
-      const roleLabel = a.role==='main'?'M':'S';
-      const roleColor = a.role==='main'?'#166534':'#92400E';
-      return `<span title="${pool.name} · ${a.role==='main'?'Main':'Support'}\n${(a.terminals||[]).join(', ')||'No terminals'}" style="display:inline-flex;align-items:center;gap:3px;background:${pool.color||'#334155'}22;border:1px solid ${pool.color||'#334155'}66;border-radius:5px;padding:2px 6px;cursor:default">
-        <span style="width:9px;height:9px;border-radius:2px;background:${pool.color||'#334155'};display:inline-block;flex-shrink:0"></span>
-        <span style="font-size:9px;font-weight:700;color:${roleColor}">${roleLabel}</span>
-      </span>`;
-    }).join('');
-    const poolCount = asnList.length;
-    const termCount = asnList.reduce((n,a)=>n+(a.terminals||[]).length,0);
-    const summary = poolCount ? `<span style="font-size:9px;color:var(--text3)">${poolCount} pool${poolCount>1?'s':''} · ${termCount} terminal${termCount!==1?'s':''}</span>` : `<span style="font-size:9px;color:var(--text3)">Not assigned</span>`;
-    return `<div style="display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--border)">
-      <div style="min-width:160px">
-        <div style="font-weight:600;font-size:12px">${p.firstName} ${p.lastName}</div>
-        <div style="font-family:monospace;font-size:9px;color:var(--accent)">${p.uid}</div>
-      </div>
-      ${shiftChip}
-      <div style="display:flex;gap:4px;flex-wrap:wrap;flex:1">${poolDots||'<span style="color:var(--text3);font-size:10px">—</span>'}</div>
-      ${summary}
-      <button class="btn sm" onclick="openAssignModal('${p.uid}')" style="flex-shrink:0">···</button>
-    </div>`;
-  }).join('');
+    // Supervisor name
+    const sup = p.reportsTo ? PLANNERS.find(x=>x.uid===p.reportsTo) : null;
+    const supName = sup ? `${sup.firstName} ${sup.lastName}` : '—';
 
-  // Pool retention stats using getAssignments (counts both Main + Support)
+    const shiftChip = shift
+      ? `<span style="background:rgba(0,197,176,.18);color:var(--accent);border-radius:10px;padding:2px 10px;font-size:10px;font-weight:800;letter-spacing:.04em">Shift ${shift}</span>`
+      : `<span style="background:rgba(220,38,38,.1);color:#C8303A;border-radius:10px;padding:2px 10px;font-size:10px">No shift</span>`;
+
+    // Terminal pills grouped by pool
+    const termSection = asnList.map(a=>{
+      const pool = POOLS.find(x=>x.id===a.poolId);
+      if(!pool || !(a.terminals||[]).length) return '';
+      const isMain = a.role==='main';
+      const roleColor = isMain ? '#166534' : '#92400E';
+      const roleBg   = isMain ? '#DCFCE7' : '#FEF3C7';
+      const termPills = (a.terminals||[]).map(t=>`
+        <span style="display:inline-flex;align-items:center;gap:3px;background:${pool.color||'#334155'}18;border:1px solid ${pool.color||'#334155'}44;border-radius:5px;padding:2px 7px;font-size:10px;font-weight:600;color:var(--text)">
+          ${t}
+          <span style="font-size:8px;font-weight:800;padding:1px 4px;border-radius:3px;background:${roleBg};color:${roleColor};margin-left:2px">${isMain?'M':'S'}</span>
+        </span>`).join('');
+      return `<div style="margin-top:5px;display:flex;align-items:center;gap:5px;flex-wrap:wrap">
+        <span style="display:inline-flex;align-items:center;gap:4px;font-size:9px;font-weight:700;color:var(--text3)">
+          <span style="width:8px;height:8px;border-radius:2px;background:${pool.color||'#334155'};display:inline-block"></span>${pool.name}
+        </span>
+        ${termPills}
+      </div>`;
+    }).join('');
+
+    const hasAssignment = asnList.length > 0 && asnList.some(a=>(a.terminals||[]).length>0);
+
+    return `<div style="background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px;position:relative">
+      <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+        <div>
+          <div style="font-weight:700;font-size:13px">${p.firstName} ${p.lastName}</div>
+          <div style="font-family:monospace;font-size:9px;color:var(--accent);margin-top:1px">${p.uid}</div>
+        </div>
+        <button class="btn sm" onclick="openAssignModal('${p.uid}')" title="Edit assignments" style="flex-shrink:0">···</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        ${shiftChip}
+        <span style="font-size:10px;color:var(--text3)">👤 ${supName}</span>
+      </div>
+      ${hasAssignment
+        ? termSection
+        : '<div style="font-size:10px;color:var(--text3);font-style:italic;margin-top:2px">No pool assignment yet</div>'}
+    </div>`;
+  }
+
+  // Group by shift
+  let html = '';
+  SHIFT_ORDER.forEach(sh=>{
+    const group = sh
+      ? planners.filter(p=>getEmployeeShift(p)===sh)
+      : planners.filter(p=>!getEmployeeShift(p));
+    if(!group.length) return;
+    const label = sh ? `Shift ${sh}` : 'No Shift';
+    const labelColor = sh ? 'var(--accent)' : '#C8303A';
+    html += `<div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:800;color:${labelColor};text-transform:uppercase;letter-spacing:.08em;margin-bottom:10px;display:flex;align-items:center;gap:8px">
+        <span style="display:inline-block;padding:2px 10px;background:${sh?'rgba(0,197,176,.1)':'rgba(220,38,38,.08)'};border-radius:8px">${label}</span>
+        <span style="font-size:9px;font-weight:500;color:var(--text3)">${group.length} planner${group.length>1?'s':''}</span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px">
+        ${group.map(_plannerCard).join('')}
+      </div>
+    </div>`;
+  });
+
+  // Pool retention stats
   const poolStats = POOLS.map(pool=>{
     const assigned = PLANNERS.filter(p=>getAssignments(p.uid).some(a=>a.poolId===pool.id));
     const resigned = assigned.filter(p=>(p.status||'active')!=='active');
@@ -2026,16 +2067,11 @@ function _renderTerminalAssignment(){
     </div>`;
   }).join('');
 
-  body.innerHTML = `<div style="border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:16px">
-    <div style="padding:8px 12px;background:linear-gradient(180deg,#062A2E,#041E21);display:flex;align-items:center;gap:12px">
-      <span style="font-size:11px;font-weight:700">PLANNER</span>
-      <span style="font-size:11px;font-weight:700;margin-left:120px">SHIFT</span>
-      <span style="font-size:11px;font-weight:700;margin-left:40px">POOLS &nbsp;<span style="font-weight:400;opacity:.6;font-size:9px">(dot=color · M=Main · S=Support · hover for details)</span></span>
-    </div>
-    ${cards||'<div style="text-align:center;padding:30px;color:var(--text3)">No active planners found</div>'}
-  </div>
-  <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention</div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap">${poolStats||'<span style="color:var(--text3);font-size:12px">No assignments yet</span>'}</div>`;
+  body.innerHTML = `${html||'<div style="text-align:center;padding:40px;color:var(--text3)">No active planners found</div>'}
+    <div style="margin-top:8px">
+      <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">${poolStats||'<span style="color:var(--text3);font-size:12px">No assignments yet</span>'}</div>
+    </div>`;
 }
 
 // ── Assignment modal — multi-pool ──
@@ -3858,12 +3894,12 @@ const FIXED_PH_BASE=[
 let _currentSettingsTab = 'year';
 function switchSettingsTab(tab){
   _currentSettingsTab = tab;
-  ['year','holidays','pools'].forEach(t=>{
+  ['year','pools'].forEach(t=>{
     document.getElementById('stab-'+t)?.classList.toggle('active', t===tab);
     const body = document.getElementById('stab-body-'+t);
     if(body) body.style.display = t===tab ? '' : 'none';
   });
-  if(tab==='holidays') renderSettingsHolidays();
+  if(tab==='year') renderSettingsHolidays();
   if(tab==='pools') renderSettingsPools();
 }
 
