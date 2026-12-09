@@ -1651,7 +1651,7 @@ tbody tr:hover td{background:var(--bg3)}
 <div class="mbg" id="modal-former" onclick="if(event.target===this)closeModal('modal-former')">
   <div class="modal" style="width:640px;max-width:95vw;max-height:85vh;display:flex;flex-direction:column">
     <div class="modal-hdr"><span>📜 Assignment history — former planners</span><button class="modal-close" onclick="closeModal('modal-former')">×</button></div>
-    <p style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.5">Planners who resigned, were terminated or were promoted away. They stay out of the cards and the shift lists. Their pools are kept only for the yearly pool retention.</p>
+    <p style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.5">Planners who resigned, were terminated or were promoted away. They stay out of the cards and the shift lists. Their pools are kept only for the Pool Retention figures in Terminal Assignment.</p>
     <div id="former-count" style="font-size:10px;font-weight:700;color:var(--accent);margin-bottom:6px"></div>
     <input id="former-search" type="search" placeholder="🔍 Search name or UID…" oninput="renderFormerList()" style="width:100%;height:30px;padding:0 10px;border:1px solid var(--border2);border-radius:var(--r);font-size:12px;font-family:inherit;margin-bottom:10px">
     <div id="former-list" style="flex:1;overflow-y:auto"></div>
@@ -2130,9 +2130,9 @@ function _renderTerminalAssignment(){
     </div>
     ${html||'<div style="text-align:center;padding:40px;color:var(--text3)">No active planners found</div>'}
     <div style="margin-top:8px">
-      <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention — ${yr}</div>
-      <div style="display:flex;gap:10px;flex-wrap:wrap">${_poolRetentionCards(yr)}</div>
-      <div style="font-size:9px;color:var(--text3);margin-top:6px">All years: FTE Analysis → Dashboard.</div>
+      <div style="font-size:11px;font-weight:700;color:var(--accent);margin-bottom:8px;text-transform:uppercase;letter-spacing:.06em">📉 Pool Retention — All SPC</div>
+      ${_poolRetentionCards()}
+      <div style="font-size:9px;color:var(--text3);margin-top:6px;line-height:1.5">All-time, no year. Assigned = everyone ever assigned to the pool (current and former, counted once). Retention = 1 − resigned ÷ assigned. Attrition = resignations. Growth = promotions (including to supervisor). Dismissal = terminations.</div>
     </div>`;
 }
 
@@ -2184,20 +2184,56 @@ function computePoolRetention(year){
   });
 }
 function _attrColor(v){ return v>=30 ? '#C8303A' : v>=15 ? '#F59E0B' : '#22c55e'; }
-function _poolRetentionCards(year){
-  const rows = computePoolRetention(year);
-  if(!rows.length) return '<span style="color:var(--text3);font-size:12px">No pools defined yet</span>';
-  return rows.map(r=>`<div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px 14px;min-width:150px;flex:1">
+function _personOutcome(p){
+  const h=_hist(p);
+  const ev=[];
+  h.forEach(e=>{
+    if(!e||!e.date) return;
+    if(e.type==='resigned'||e.type==='terminated') ev.push({k:e.type,d:String(e.date)});
+    else if(e.type==='promoted' && e.fromPosition && e.toPosition && e.toPosition!==e.fromPosition && _SHIFT_POS.includes(e.fromPosition)) ev.push({k:'promoted',d:String(e.date)});
+  });
+  ev.sort((x,y)=>x.d.localeCompare(y.d));
+  if(ev.length) return ev[0].k;
+  const lv=_personLeave(p);
+  return lv ? lv.type : null;
+}
+function computePoolRetentionAll(){
+  const mk=(pool,filterFn)=>{
+    let assigned=0,resigned=0,terminated=0,promoted=0;
+    PLANNERS.forEach(p=>{
+      if(!p.uid) return;
+      const asn=getAssignments(p.uid);
+      if(!asn.some(filterFn)) return;
+      assigned++;
+      const o=_personOutcome(p);
+      if(o==='resigned') resigned++; else if(o==='terminated') terminated++; else if(o==='promoted') promoted++;
+    });
+    const pct=v=>assigned?Math.round(v/assigned*1000)/10:0;
+    return {pool,assigned,resigned,terminated,promoted,attrition:pct(resigned),growth:pct(promoted),dismissal:pct(terminated),
+      retention:assigned?Math.round((1-resigned/assigned)*1000)/10:0};
+  };
+  const all=mk({id:'__all',name:'All SPC',color:'#0F172A'},a=>!!a.poolId);
+  return [all].concat(POOLS.map(pool=>mk(pool,a=>a.poolId===pool.id)));
+}
+function _poolRetentionCards(){
+  if(!POOLS.length) return '<span style="color:var(--text3);font-size:12px">No pools defined yet</span>';
+  const rows=computePoolRetentionAll();
+  const card=r=>{
+    const isAll=r.pool.id==='__all';
+    return `<div style="background:${isAll?'#0C1E2E':'var(--bg2)'};color:${isAll?'#fff':'inherit'};border:1px solid ${isAll?'#0C1E2E':'var(--border)'};border-radius:8px;padding:10px 14px;min-width:${isAll?'190px':'150px'};flex:1">
     <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px">
-      <span style="width:9px;height:9px;border-radius:2px;background:${r.pool.color||'#334155'};display:inline-block"></span>
+      <span style="width:9px;height:9px;border-radius:2px;background:${isAll?'#00C5B0':(r.pool.color||'#334155')};display:inline-block"></span>
       <span style="font-weight:700;font-size:11px">${r.pool.name}</span>
     </div>
-    ${r.members ? `<div style="font-size:20px;font-weight:700;color:${_attrColor(r.attrition)}">${r.retention}%</div>
-      <div style="font-size:9px;color:var(--text3)">retention · ${r.members} in pool</div>
-      <div style="font-size:10px;margin-top:5px;color:var(--text2)"><b style="color:${_attrColor(r.attrition)}">Attrition ${r.attrition}%</b> · ${r.left} resigned/terminated</div>
-      <div style="font-size:10px;color:#2563EB"><b>Growth ${r.growth}%</b> · ${r.promoted} promoted</div>`
-    : `<div style="font-size:12px;color:var(--text3);margin-top:6px">Nobody in this pool in ${year}</div>`}
-  </div>`).join('');
+    ${r.assigned ? `<div style="font-size:20px;font-weight:700;color:${isAll?'#5EEAD4':_attrColor(r.attrition)}">${r.retention}%</div>
+      <div style="font-size:9px;opacity:.7">retention · ${r.assigned} assigned</div>
+      <div style="font-size:10px;margin-top:5px"><b style="color:${_attrColor(r.attrition)}">Attrition ${r.attrition}%</b> · ${r.resigned} resigned</div>
+      <div style="font-size:10px;color:${isAll?'#93C5FD':'#2563EB'}"><b>Growth ${r.growth}%</b> · ${r.promoted} promoted</div>
+      <div style="font-size:10px;color:${isAll?'#FCA5A5':'#B91C1C'}"><b>Dismissal ${r.dismissal}%</b> · ${r.terminated} terminated</div>`
+    : `<div style="font-size:12px;opacity:.6;margin-top:6px">Nobody assigned yet</div>`}
+  </div>`;
+  };
+  return `<div style="margin-bottom:10px;display:flex;max-width:340px">${card(rows[0])}</div><div style="display:flex;gap:10px;flex-wrap:wrap">${rows.slice(1).map(card).join('')}</div>`;
 }
 let _prYear = new Date().getFullYear();
 function _poolRetentionYears(){
@@ -2253,8 +2289,13 @@ function _wasPlanner(p){
   if(getAssignments(p.uid).length) return true;
   return _hist(p).some(e=>e && [e.position,e.fromPosition,e.toPosition].some(x=>_SHIFT_POS.includes(x)));
 }
+function _wasOpsPlanner(p){
+  return _hist(p).some(e=>e && e.type==='promoted' && e.fromPosition==='Operations Planner');
+}
 function _isFormerPlanner(p){
-  if(!p.uid || !_wasPlanner(p)) return false;
+  if(!p.uid) return false;
+  if((p.status||'active')==='active' && p.position==='Planning Supervisor') return _wasOpsPlanner(p);
+  if(!_wasPlanner(p)) return false;
   if((p.status||'active')!=='active') return true;
   if(_personLeave(p)) return true;
   return !_SHIFT_POS.includes(p.position);
@@ -5618,7 +5659,6 @@ function _buildDashboard(){
     </div>
   </div>`;
 
-  html += _poolRetentionSection();
 
   // ── Chart grid ──
   html += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">`;
