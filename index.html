@@ -68,7 +68,7 @@ html,body{height:100%;overflow:hidden;font-family:'Inter',system-ui,sans-serif;f
 
 /* ── SIDEBAR + CONTENT ── */
 .shell{display:flex;flex:1;overflow:hidden}
-.sidebar{width:214px;min-width:214px;background:linear-gradient(180deg,#041E21 0%,#062A2E 50%,#041E21 100%);display:flex;flex-direction:column;overflow:hidden;flex-shrink:0;border-right:1px solid rgba(0,197,176,.12)}
+.sidebar{width:214px;min-width:214px;background:linear-gradient(180deg,#041E21 0%,#062A2E 50%,#041E21 100%);display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;flex-shrink:0;border-right:1px solid rgba(0,197,176,.12);scrollbar-width:thin;scrollbar-color:rgba(0,197,176,.35) transparent}.sidebar .sb-footer{flex-shrink:0}.sidebar .sb-section{flex-shrink:0}
 .sb-section{padding:14px 10px 4px}
 .sb-lbl{font-size:8px;font-weight:700;letter-spacing:.18em;color:rgba(0,197,176,.3);text-transform:uppercase;padding:0 10px;margin-bottom:6px}
 .sb-item{display:flex;align-items:center;gap:9px;padding:8px 12px;border-radius:8px;cursor:pointer;color:rgba(180,220,225,.5);font-size:11.5px;font-weight:500;transition:all .15s;position:relative}
@@ -810,6 +810,7 @@ tbody tr:hover td{background:var(--bg3)}
           </div>
           <button class="btn sm" onclick="covResetMonth()" title="Put the shown month back to the Monthly Roster">↺ Reset month</button>
           <button class="btn sm" onclick="covClearAll()" title="Remove every coverage change">Clear all changes</button>
+          <button class="btn sm" style="background:#7C3AED;color:#fff;border-color:#7C3AED" onclick="covPatternOpen()" title="Detect each person's repeating cycle from the last 4 weeks and propose the next 3 months for EMPTY days only">✨ Generate pattern</button>
           <button class="btn primary sm" onclick="exportCoverageTeams()">↓ Export Teams file</button>
         </div>
         <div id="cov-info" style="margin:0 0 8px;font-size:11px"></div>
@@ -1860,6 +1861,7 @@ document.getElementById('l-pass').addEventListener('keydown', e=>{ if(e.key==='E
 async function loadAll(){
   await Promise.all([loadAccess(), loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions(), loadPools(), loadAssignments()]);
   acApply();
+  _yearsSync(); _nextYearInit();
   renderAll();
 }
 async function loadPools(){
@@ -2643,6 +2645,7 @@ function renderHiringNeedDashboard(){
 // NAVIGATION
 // ══════════════════════════════════════
 function showPage(id){
+  try{ _yearsSync(); }catch(e){}
   if(!acCanView(id)){ toast('You do not have access to this page','warn'); return; }
   if(id==='access') setTimeout(renderAccess,0);
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
@@ -3790,7 +3793,7 @@ async function saveHistEventEdit(displayIdx){
 function renderYearTabs(){
   // Always include current year + next year (so from November onward next year is already available)
   const curY = new Date().getFullYear();
-  const maxY = curY + 1; // next year always visible for forward planning
+  const maxY = _yMax(); // next year appears from 1 December
   const years=[];
   for(let y=2021;y<=maxY;y++) years.push(y);
   document.getElementById('year-tabs').innerHTML=years.map(y=>
@@ -4287,6 +4290,83 @@ async function covClearAll(){
   COVERAGE={}; renderCoverage(); toast('All coverage changes cleared');
 }
 
+
+// ── Pattern generation (coverage layer only) ──
+const COV_PAT_DAYS=90, COV_PAT_LOOK=28;
+let _covPat=null;
+function _covDetect(p, today){
+  const t0=new Date(today+'T00:00:00'); const seq=[];
+  for(let i=COV_PAT_LOOK-1;i>=0;i--){ const d=new Date(t0); d.setDate(d.getDate()-i); const c=(getShift(p,dateKey(d))||'').split('/')[0]; seq.push(['M','A','N','ADM','Off'].includes(c)?c:null); }
+  const known=seq.filter(x=>x).length;
+  if(known<14) return {ok:false,reason:`Only ${known} usable days in the last 4 weeks`};
+  let best=null;
+  for(let L=2;L<=COV_PAT_LOOK/2+0;L++){
+    let m=0,n=0; for(let i=L;i<seq.length;i++){ if(seq[i]&&seq[i-L]){ n++; if(seq[i]===seq[i-L]) m++; } }
+    if(n<Math.max(6,(seq.length-L)*0.5)) continue;
+    const sc=m/n; if(!best||sc>best.sc+0.001) best={L,sc,n};
+    if(sc>=0.95){ best={L,sc,n}; break; }
+  }
+  if(!best||best.sc<0.8) return {ok:false,reason:best?`No stable cycle (best match ${Math.round(best.sc*100)}%)`:'No repeating cycle found'};
+  const tpl=[]; for(let r=0;r<best.L;r++){ const cnt={}; for(let i=r;i<seq.length;i+=best.L) if(seq[i]) cnt[seq[i]]=(cnt[seq[i]]||0)+1; const k=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0]; tpl.push(k||null); }
+  if(tpl.filter(x=>x).length<best.L*0.7) return {ok:false,reason:'Cycle has too many unknown positions'};
+  if(new Set(tpl.filter(x=>x)).size<2 && best.L<7) return {ok:false,reason:'Looks constant — not a rotation'};
+  return {ok:true,L:best.L,conf:best.sc,tpl,len:seq.length};
+}
+function covPatternOpen(){
+  const today=todayCalendarDate(); const t0=new Date(today+'T00:00:00');
+  const winEnd=(()=>{ const m=_covWindow(); const l=m[m.length-1]; return dateKey(new Date(l.y,l.m+1,0)); })();
+  const res=[]; 
+  _covPlanners().forEach(p=>{
+    const det=_covDetect(p,today);
+    if(!det.ok){ res.push({p,det}); return; }
+    const exit=p.exitDate||null; const hire=p.hireDate?(p.hireDate.toDate?calendarDate(p.hireDate):p.hireDate):null;
+    const fill={}; let n=0;
+    for(let k=1;k<=COV_PAT_DAYS;k++){
+      const d=new Date(t0); d.setDate(d.getDate()+k); const ds=dateKey(d);
+      if(ds>winEnd) break;
+      if(exit&&ds>exit) break; if(hire&&ds<hire) continue;
+      if(getShift(p,ds)) continue;                         // anything already in the roster stays
+      if((COVERAGE[p.uid]||{})[ds]) continue;              // existing coverage edits stay
+      const idx=det.len-1+k;                               // position in the cycle, aligned to the window start
+      const code=det.tpl[idx%det.L]; if(!code) continue;
+      fill[ds]=code; n++;
+    }
+    res.push({p,det,fill,n,on:det.conf>=0.9&&n>0});
+  });
+  _covPat=res;
+  let m=document.getElementById('modal-covpat');
+  if(!m){ m=document.createElement('div'); m.className='mbg'; m.id='modal-covpat'; document.body.appendChild(m); m.addEventListener('mousedown',e=>{ if(e.target===m) closeModal('modal-covpat'); }); }
+  _covPatRender(); openModal('modal-covpat');
+}
+function _covPatRender(){
+  const m=document.getElementById('modal-covpat'); const R=_covPat;
+  const ok=R.filter(r=>r.det.ok), bad=R.filter(r=>!r.det.ok);
+  const sel=ok.filter(r=>r.on); const total=sel.reduce((a,r)=>a+r.n,0);
+  const seqChips=r=>r.det.tpl.map(c=>c?`<span style="display:inline-block;min-width:16px;text-align:center;font-size:9px;font-weight:700;padding:1px 3px;margin:0 1px;border-radius:3px;background:rgba(0,0,0,.08)">${c==='Off'?'–':c}</span>`:'<span style="font-size:9px;opacity:.4">?</span>').join('');
+  m.innerHTML=`<div class="modal" style="max-width:860px;width:96vw;max-height:92vh;display:flex;flex-direction:column">
+    <div class="modal-hdr"><span>✨ Pattern proposal — next ${COV_PAT_DAYS} days</span><button class="modal-close" onclick="closeModal('modal-covpat')">×</button></div>
+    <div style="font-size:11px;color:var(--text3);padding:0 4px 8px">Cycles are detected from the <b>last 4 weeks</b> of the Monthly Roster (leave and holiday days are skipped). Only <b>empty days</b> are filled — uploaded or manual entries and your existing coverage edits are never touched. Nothing is applied until you confirm, and nothing reaches the Monthly Roster.</div>
+    <div style="display:flex;gap:8px;padding:0 4px 8px"><button class="btn sm" onclick="covPatAll(true)">Select all</button><button class="btn sm" onclick="covPatAll(false)">Select none</button><span style="margin-left:auto;font-size:11px;font-weight:700">${sel.length} people · ${total} days to fill</span></div>
+    <div style="overflow:auto;flex:1;border:1px solid var(--border);border-radius:8px">
+      <table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#0A304B;color:#fff;position:sticky;top:0"><th style="padding:6px 8px"></th><th style="text-align:left;padding:6px 8px">Person</th><th style="text-align:left;padding:6px 8px">Detected cycle</th><th style="padding:6px 8px">Confidence</th><th style="padding:6px 8px">Days to fill</th></tr></thead><tbody>
+      ${ok.map((r,i)=>`<tr style="border-bottom:1px solid var(--border)"><td style="padding:5px 8px"><input type="checkbox" ${r.on?'checked':''} ${r.n?'':'disabled'} onchange="covPatTick(${R.indexOf(r)},this.checked)"></td><td style="padding:5px 8px"><b>${r.p.firstName||''} ${r.p.lastName||''}</b> <span style="font-size:9px;color:var(--text3)">${r.p.uid}</span></td><td style="padding:5px 8px"><span style="font-size:10px;margin-right:6px;font-weight:700">${r.det.L}-day</span>${seqChips(r)}</td><td style="padding:5px 8px;text-align:center;font-weight:700;color:${r.det.conf>=0.9?'#16A34A':'#D97706'}">${Math.round(r.det.conf*100)}%</td><td style="padding:5px 8px;text-align:center">${r.n||'<span style="color:var(--text3)">nothing empty</span>'}</td></tr>`).join('')||'<tr><td colspan="5" style="padding:14px;text-align:center;color:var(--text3)">No cycle detected for the people shown.</td></tr>'}
+      ${bad.length?`<tr><td colspan="5" style="padding:6px 8px;background:rgba(245,158,11,.1);font-weight:700;font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:#92400E">Left empty — pattern unclear (${bad.length})</td></tr>`+bad.map(r=>`<tr style="border-bottom:1px solid var(--border);opacity:.8"><td></td><td style="padding:5px 8px"><b>${r.p.firstName||''} ${r.p.lastName||''}</b> <span style="font-size:9px;color:var(--text3)">${r.p.uid}</span></td><td colspan="3" style="padding:5px 8px;color:var(--text3)">${r.det.reason}</td></tr>`).join(''):''}
+      </tbody></table></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px"><button class="btn" onclick="closeModal('modal-covpat')">Cancel</button><button class="btn primary" onclick="covPatApply()" ${total?'':'disabled'}>Apply to ${sel.length} people (${total} days)</button></div></div>`;
+}
+function covPatTick(i,v){ _covPat[i].on=v; _covPatRender(); }
+function covPatAll(v){ _covPat.forEach(r=>{ if(r.det.ok&&r.n) r.on=v; }); _covPatRender(); }
+async function covPatApply(){
+  const sel=_covPat.filter(r=>r.det.ok&&r.on&&r.n); if(!sel.length) return;
+  if(!confirm(`Add ${sel.reduce((a,r)=>a+r.n,0)} planned days for ${sel.length} people to the Coverage Planning Roster?\nThe Monthly Roster is not touched.`)) return;
+  let fail=0;
+  for(const r of sel){
+    try{ await db.collection('coverage_roster').doc(r.p.uid).set(r.fill,{merge:true}); COVERAGE[r.p.uid]=Object.assign(COVERAGE[r.p.uid]||{},r.fill); }
+    catch(e){ fail++; }
+  }
+  closeModal('modal-covpat'); renderCoverage();
+  toast(fail?`Applied with ${fail} failure(s)`:'Pattern added to the Coverage Planning Roster', fail?'warn':undefined);
+}
 // ── Teams export (empty Teams layout, full period) ──
 const TEAMS_COLOR = {Off:'1. White',M:'2. Blue',A:'3. Green',N:'8. DarkBlue',ADM:'4. Purple',SL:'6. Yellow',CP:'12. DarkYellow',PAL:'5. Pink',CAL:'11. DarkPink',PH:'9. DarkGreen',BT:'7. Gray'};
 const TEAMS_TIME = {M:['06:30','14:30',0],A:['14:30','22:30',0],N:['22:30','06:30',1],ADM:['08:30','17:00',0]};
@@ -4934,7 +5014,7 @@ function _initTTYear(){
   if(!sel) return;
   const curY=new Date().getFullYear();
   const years=[];
-  for(let y=2021;y<=curY+1;y++) years.push(y);
+  for(let y=2021;y<=_yMax();y++) years.push(y);
   sel.innerHTML=years.map(y=>`<option value="${y}"${y===curY?'selected':''}>${y}</option>`).join('');
 }
 
@@ -8532,6 +8612,39 @@ service cloud.firestore {
 // To also enforce it on the server, keep the rules above and ask for a
 // custom-claims version (needs a small Cloud Function) — not set up yet.`;
   alert(t);
+}
+
+// ══════════════════════════════════════
+// NEXT-YEAR SETUP — year Y+1 appears everywhere from 1 December of year Y
+// ══════════════════════════════════════
+function _yMax(){ const t=new Date(); return t.getFullYear()+(t.getMonth()===11?1:0); }
+const _YEAR_SELECTS=['lv-year','set-year','wl-year','wl-entry-year','reg-year-fil','pay-year','wh-year','slr-year','cp-year','alerts-year','dq-year'];
+function _yearsSync(){
+  const ym=_yMax();
+  _YEAR_SELECTS.forEach(id=>{
+    const sel=document.getElementById(id); if(!sel) return;
+    const have=[...sel.options].map(o=>parseInt(o.value)).filter(n=>!isNaN(n));
+    if(!have.length) return;
+    const desc=have.length>1 ? have[0]>have[1] : (id==='pay-year'||id==='wh-year'||id==='slr-year'||id==='cp-year');
+    const top=Math.max(...have);
+    if(top>=ym) return;
+    const v=sel.value;
+    for(let y=top+1;y<=ym;y++){
+      const o=document.createElement('option'); o.value=y; o.textContent=y;
+      if(desc){ const first=[...sel.options].find(x=>!isNaN(parseInt(x.value))); sel.insertBefore(o,first||null); }
+      else sel.appendChild(o);
+    }
+    sel.value=v;
+  });
+}
+async function _nextYearInit(){
+  const t=new Date(); if(t.getMonth()!==11) return;
+  const ny=t.getFullYear()+1;
+  try{
+    const ref=db.collection('settings').doc('holidays_'+ny);
+    const d=await ref.get();
+    if(!d.exists && acCanWrite('settings','holidays_'+ny)) await ref.set({});   // blank public-holiday list for next year
+  }catch(e){}
 }
 let _hiringTab = 'ops';
 let _hiringRecords = [];   // cached from Firestore
