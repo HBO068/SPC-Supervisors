@@ -994,7 +994,7 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Leave Tracker</h2>
           <div class="filter-bar">
             <select id="lv-year" onchange="renderLeaves()">
-              <option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option selected>2026</option>
+              <option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option selected>2026</option>
             </select>
             <select id="lv-status" onchange="renderLeaves()">
               <option value="all">All Employees</option>
@@ -2895,11 +2895,6 @@ function calcLeaveForYear(p, selectedYear){
   const legacyBal2019 = parseFloat(p.bal2019)||0;
   const legacyBal2020 = parseFloat(p.bal2020)||0;
 
-  if(selY === 2020){
-    // 2020 has no shift data: the closing leave balance is the manually entered 2020 value
-    return {prevBalance: legacyBal2019, ytdAccrued:0, taken:0, balance: legacyBal2020, prevYear:2019, closing2020:true};
-  }
-
   // Build per-year accrual map (from 2021 onward — shift data exists)
   const accrualByYear = {};
   for(let y = startYear; y <= selY; y++){
@@ -3173,10 +3168,6 @@ async function savePlanner(){
   const obVal2019 = document.getElementById('f-bal2019').value.trim();
   const obVal2020 = document.getElementById('f-bal2020').value.trim();
   const cpVal2020 = document.getElementById('f-cp2020').value.trim();
-  if(typeof dqLocked==='function' && editingUID && dqLocked(editingUID,2020)){
-    const _ex=PLANNERS.find(x=>x.uid===editingUID)||{};
-    if(String(_ex.bal2020??'')!==obVal2020 && !(obVal2020===''&&(_ex.bal2020==null||_ex.bal2020===0)) || String(_ex.cp2020??'')!==cpVal2020 && !(cpVal2020===''&&(_ex.cp2020==null))){ toast('🔒 2020 is validated for this employee — leave/CP 2020 are locked','warn'); return; }
-  }
   const data = {
     payrollId,
     uid,
@@ -7609,7 +7600,7 @@ function renderSLRecord(){
   const sel=document.getElementById('cp-year');
   if(!sel) return;
   const cur=new Date().getFullYear();
-  for(let y=cur;y>=2020;y--){
+  for(let y=cur;y>=2021;y--){
     const o=document.createElement('option');
     o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
   }
@@ -7658,9 +7649,9 @@ function renderCPBalance(){
     const offBalance=offEarned-offTaken;
 
     // CP/C balance (unchanged logic)
-    const is2020=(year===2020);
+    const is2020=false;
     const opening=cpOpening(p,year);
-    const balance=is2020?(parseFloat(p.cp2020)||0):(opening+cEarned-cpTaken);
+    const balance=opening+cEarned-cpTaken;
     const balColor=balance<0?'#C8303A':balance===0?'var(--text2)':'#166534';
     const name=(p.firstName||'')+' '+(p.lastName||'');
 
@@ -7916,7 +7907,7 @@ function refreshAlertsBadge(){
   const sel=document.getElementById('dq-year');
   if(!sel) return;
   const cur=new Date().getFullYear();
-  for(let y=cur;y>=2020;y--){
+  for(let y=cur;y>=2021;y--){
     const o=document.createElement('option');
     o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
   }
@@ -8708,7 +8699,7 @@ async function _dqLoad(){
   try{ const d=await db.collection('settings').doc('dq_validation').get(); DQ_VAL=d.exists?(d.data()||{}):{}; }catch(e){ DQ_VAL={}; }
 }
 function _dqPrevOk(p,year){ // previous year must be validated first (only if the person was employed then, and from 2020 on)
-  const py=year-1; if(py<2020||!p) return true;
+  const py=year-1; if(py<2021||!p) return true;
   return !activeInYear(p,py) || dqLocked(p.uid,py);
 }
 function _dqManualCell(uid,year){
@@ -8780,7 +8771,7 @@ function cpYearTotals(p,y){
 }
 function cpOpening(p,year){
   year=parseInt(year);
-  if(year<=2020) return 0;
+  if(year<=2020) return 0;   // 2020 only feeds the 2021 opening balance
   const base=(p.cp2020!=null&&p.cp2020!=='')?(parseFloat(p.cp2020)||0):(parseFloat(p.openingBalance||0)||0);
   let bal=base;
   for(let y=2021;y<year;y++){ const t=cpYearTotals(p,y); bal+=t.earned-t.taken; }
