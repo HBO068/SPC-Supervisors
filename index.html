@@ -8585,7 +8585,7 @@ function renderAccess(){
       <input id="ac-search" placeholder="🔍 Search a person…" oninput="acFilter()" style="width:240px">
       <span style="font-size:11px;color:var(--text3)">Click a box to cycle: <b>–</b> no access → <b style="color:#0891B2">V</b> view → <b style="color:#16A34A">E</b> edit. Login email defaults to the employee record email.</span>
       <span id="ac-count" style="margin-left:auto;font-size:11px;font-weight:700;color:var(--text3)"></span></div>
-    <div id="ac-scroll" style="overflow:auto;max-height:68vh;border:1px solid var(--border);border-radius:8px"><table class="ac-t"><thead><tr><th class="s">Person</th><th class="s2">Login email</th><th>Quick</th>${AC_FEATURES.map(f=>`<th title="${f[1]} — Edit covers: ${f[2]}"><div class="ac-h">${f[1]}</div></th>`).join('')}</tr></thead><tbody id="ac-tbody">${act.map(p=>_acRow(p)).join('')}</tbody></table></div>
+    <div id="ac-scroll" style="overflow:auto;max-height:68vh;border:1px solid var(--border);border-radius:8px"><table class="ac-t"><thead><tr><th class="s">Person</th><th class="s2">Login email</th><th>Quick</th>${AC_FEATURES.map(f=>`<th title="${f[1]} — Edit covers: ${f[2]}"><div class="ac-h">${f[0]==='distribution'?'FTE A &amp; D':f[1]}</div></th>`).join('')}</tr></thead><tbody id="ac-tbody">${act.map(p=>_acRow(p)).join('')}</tbody></table></div>
     <div style="margin-top:10px;font-size:11px;color:var(--text3)"><b>What Edit covers:</b> ${AC_FEATURES.map(f=>`<span style="margin-right:12px"><b>${f[1]}</b>: ${f[2]}</span>`).join('')}</div></div>`;
   const sc=document.getElementById('ac-scroll'); const keepT=sc?sc.scrollTop:0, keepL=sc?sc.scrollLeft:0, keepS=document.getElementById('ac-search')?.value||'';
   host.innerHTML=h;
