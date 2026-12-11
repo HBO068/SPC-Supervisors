@@ -994,7 +994,7 @@ tbody tr:hover td{background:var(--bg3)}
           <h2>Leave Tracker</h2>
           <div class="filter-bar">
             <select id="lv-year" onchange="renderLeaves()">
-              <option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option selected>2026</option>
+              <option>2020</option><option>2021</option><option>2022</option><option>2023</option><option>2024</option><option>2025</option><option selected>2026</option>
             </select>
             <select id="lv-status" onchange="renderLeaves()">
               <option value="all">All Employees</option>
@@ -1563,6 +1563,10 @@ tbody tr:hover td{background:var(--bg3)}
         <label class="lbl">2020 Carry-over Balance <span style="color:var(--text3);font-size:9px">(days — disabled if hire date ≥ 2021)</span></label>
         <input type="number" id="f-bal2020" placeholder="0" step="0.5" min="0">
       </div>
+      <div class="fl">
+        <label class="lbl">2020 CP Closing Balance <span style="color:var(--text3);font-size:9px">(CP days at end of 2020 — disabled if hire date ≥ 2021)</span></label>
+        <input type="number" id="f-cp2020" placeholder="0" step="0.5">
+      </div>
     </div>
     <!-- Optional fields -->
     <div class="opt-sep">Optional Information</div>
@@ -1860,7 +1864,7 @@ document.getElementById('l-pass').addEventListener('keydown', e=>{ if(e.key==='E
 // LOAD
 // ══════════════════════════════════════
 async function loadAll(){
-  await Promise.all([loadAccess(), loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions(), loadPools(), loadAssignments()]);
+  await Promise.all([loadAccess(), _dqLoad(), loadPlanners(), loadShifts(), loadHolidays(workingYear), loadLateHours(), loadWorkloadData(), loadSLDecisions(), loadPools(), loadAssignments()]);
   acApply();
   _yearsSync(); _nextYearInit();
   renderAll();
@@ -2891,6 +2895,11 @@ function calcLeaveForYear(p, selectedYear){
   const legacyBal2019 = parseFloat(p.bal2019)||0;
   const legacyBal2020 = parseFloat(p.bal2020)||0;
 
+  if(selY === 2020){
+    // 2020 has no shift data: the closing leave balance is the manually entered 2020 value
+    return {prevBalance: legacyBal2019, ytdAccrued:0, taken:0, balance: legacyBal2020, prevYear:2019, closing2020:true};
+  }
+
   // Build per-year accrual map (from 2021 onward — shift data exists)
   const accrualByYear = {};
   for(let y = startYear; y <= selY; y++){
@@ -3114,6 +3123,7 @@ function openAddPlanner(){
   document.getElementById('f-schedtype').value='shift';
   document.getElementById('f-bal2019').value='';
   document.getElementById('f-bal2020').value='';
+  document.getElementById('f-cp2020').value='';
   _updateBalanceFields('');
   // populate reports-to based on position
   _populateReportsTo(null, '');
@@ -3145,6 +3155,7 @@ function editPlanner(uid){
   document.getElementById('f-shift').value    = p.shiftTeam||'';
   document.getElementById('f-bal2019').value  = p.bal2019!=null ? p.bal2019 : '';
   document.getElementById('f-bal2020').value  = p.bal2020!=null ? p.bal2020 : '';
+  document.getElementById('f-cp2020').value   = p.cp2020!=null ? p.cp2020 : '';
   _updateBalanceFields(p.hireDate);
   // populate reports-to based on position
   _populateReportsTo(uid, p.reportsTo||'');
@@ -3161,6 +3172,11 @@ async function savePlanner(){
   if(!firstName){ toast('First name is required','err'); return; }
   const obVal2019 = document.getElementById('f-bal2019').value.trim();
   const obVal2020 = document.getElementById('f-bal2020').value.trim();
+  const cpVal2020 = document.getElementById('f-cp2020').value.trim();
+  if(typeof dqLocked==='function' && editingUID && dqLocked(editingUID,2020)){
+    const _ex=PLANNERS.find(x=>x.uid===editingUID)||{};
+    if(String(_ex.bal2020??'')!==obVal2020 && !(obVal2020===''&&(_ex.bal2020==null||_ex.bal2020===0)) || String(_ex.cp2020??'')!==cpVal2020 && !(cpVal2020===''&&(_ex.cp2020==null))){ toast('🔒 2020 is validated for this employee — leave/CP 2020 are locked','warn'); return; }
+  }
   const data = {
     payrollId,
     uid,
@@ -3179,6 +3195,7 @@ async function savePlanner(){
     schedType:      document.getElementById('f-schedtype').value,
     bal2019:        obVal2019!=='' ? parseFloat(obVal2019) : 0,
     bal2020:        obVal2020!=='' ? parseFloat(obVal2020) : 0,
+    cp2020:         cpVal2020!=='' ? parseFloat(cpVal2020) : 0,
     updatedAt:      new Date().toISOString(),
   };
   const hd = document.getElementById('f-hire').value;
@@ -3270,7 +3287,7 @@ function _updateBalanceFields(hireDate){
     let d = hireDate.toDate ? hireDate.toDate() : new Date(hireDate+(typeof hireDate==='string'?'T00:00:00':''));
     disabled = d.getFullYear() >= 2021;
   }
-  ['f-bal2019','f-bal2020'].forEach(id=>{
+  ['f-bal2019','f-bal2020','f-cp2020'].forEach(id=>{
     const el=document.getElementById(id);
     if(!el) return;
     el.disabled=disabled;
@@ -3934,6 +3951,7 @@ function renderRoster(){
     if(p.position==='Head of COE'||p.position==='Head of SPC') return false;
     const matchQ  = !q || ((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q);
     if(!matchQ) return false;
+    if(dates.length && !activeInRange(p,dates[0],dates[dates.length-1])) return false;   // timeline rule
     // Shift filter — independent
     if(shiftFil){
       // Supervisor: use their own shiftTeam. Planner: use supervisor's shiftTeam or own override
@@ -4028,7 +4046,7 @@ function renderRoster(){
       const rowNum = planners.indexOf(p)+1;
       body+=`<tr>`;
       body+=`<td class="sc f0" style="font-size:9px;color:var(--text3);text-align:center">${rowNum}</td>`;
-      body+=`<td class="sc f1"><div class="emp-cell"><div class="emp-name">${p.firstName||''} ${p.lastName||''}${poolBadge(p.uid)}</div><div class="emp-meta">${p.payrollId||''}</div></div></td>`;
+      body+=`<td class="sc f1"><div class="emp-cell"><div class="emp-name">${p.firstName||''} ${p.lastName||''}${poolBadge(p.uid)}${dqLocked(p.uid,y)?' <span title="Year validated — locked" style="font-size:10px">🔒</span>':''}</div><div class="emp-meta">${p.payrollId||''}</div></div></td>`;
       body+=`<td class="sc f2" style="font-family:monospace;font-size:9px;font-weight:700;color:var(--accent);text-align:center">${p.uid||''}</td>`;
       body+=`<td class="sc f3" style="font-size:9px;text-align:center">${(p.position||'').replace('Operations Planner','OPS').replace('Planning Manager','MGR').replace('Planning Supervisor','SUP').replace('Planning Capabilities Lead','PCL')}</td>`;
       // Determine hire/exit date for cell locking
@@ -4486,6 +4504,7 @@ function calcSLOccurrences(uid, year){
 }
 
 async function saveSLDecision(uid, year, occ, paid){
+  if(dqLocked(uid,year)){ toast(`🔒 ${year} is validated for this employee — SL decisions are locked`,'warn'); return; }
   const docId=`${uid}_${year}_${occ}`;
   const occs=calcSLOccurrences(uid, year);
   const occData=occs.find(o=>o.occ===occ)||{occ, days:[], startDate:'', endDate:''};
@@ -4562,6 +4581,7 @@ async function saveSLDecisionFromModal(paid){
 }
 
 function openEP(el,uid,ds){
+  if(dqLockedDate(uid,ds)){ toast('🔒 '+ds.slice(0,4)+' is validated for this employee — roster is locked (unlock it in Data Quality Check)','warn'); return; }
   const p=PLANNERS.find(x=>x.uid===uid);
   const cur=p?getShift(p,ds):'';
   // Parse current code into base + mods
@@ -4636,6 +4656,7 @@ function buildCode(){
 }
 
 async function saveLate(){
+  if(dqLockedDate(epCtx.uid,epCtx.ds)){ toast('🔒 This year is validated for this employee — locked','warn'); closeModal('modal-late'); return; }
   const h=parseFloat(document.getElementById('late-hours').value)||0;
   const m=parseInt(document.getElementById('late-minutes').value)||0;
   const total=(h+(m/60)).toFixed(2);
@@ -4660,6 +4681,7 @@ async function applyCode(code){
 async function saveShift(code){
   const p=PLANNERS.find(x=>x.uid===epCtx.uid);
   if(!p) return;
+  if(dqLockedDate(p.uid,epCtx.ds)){ toast('🔒 This year is validated for this employee — locked','warn'); closeEP(); return; }
   if(!SHIFTS[p.uid]) SHIFTS[p.uid]={};
   const isOff=!code||code==='Off';
   if(isOff) delete SHIFTS[p.uid][epCtx.ds];
@@ -6723,13 +6745,14 @@ function resolveAllConflicts(type,choice){
 async function applyTeamsImport(){
   const toWrite=[..._teamsQueue];
   _teamsConflicts.filter(c=>c.choice==='use').forEach(c=>toWrite.push({uid:c.uid,date:c.date,code:c.code}));
-  if(!toWrite.length){toast('Nothing to save','warn');return;}
+  const _lk=lockedFilter(toWrite); toWrite.splice(0,toWrite.length,..._lk.keep);
+  if(!toWrite.length){ if(_lk.msg) alert(_lk.msg+'\n\nNothing left to save.'); else toast('Nothing to save','warn'); return;}
   const conflictsUsed=_teamsConflicts.filter(c=>c.choice==='use').length;
   const conflictsKept=_teamsConflicts.filter(c=>c.choice==='keep').length;
   const unresolved=_teamsConflicts.filter(c=>!c.choice).length;
   if(unresolved>0){toast(`Please resolve all conflicts first (${unresolved} remaining)`,'warn');return;}
   const msg=`You are about to save ${toWrite.length} shift${toWrite.length!==1?'s':''} to the database.`
-    +(conflictsUsed||conflictsKept?`\n\nConflicts: ${conflictsUsed} resolved using uploaded · ${conflictsKept} kept existing`:'');
+    +(conflictsUsed||conflictsKept?`\n\nConflicts: ${conflictsUsed} resolved using uploaded · ${conflictsKept} kept existing`:'')+(_lk.msg?'\n\n'+_lk.msg:'');
   if(!confirm(msg+'\n\nProceed?')) return;
   _showUploadBusy('teams-busy',`Saving ${toWrite.length} shifts to Firestore …`);
   try{
@@ -6971,13 +6994,14 @@ function _yield(){ return new Promise(r=>setTimeout(r,0)); }
 async function applyHistoryImport(){
   const toWrite=[..._histQueue];
   _histConflicts.filter(c=>c.choice==='use').forEach(c=>toWrite.push({uid:c.uid,date:c.date,code:c.code}));
-  if(!toWrite.length){toast('Nothing to save','warn');return;}
+  const _lk=lockedFilter(toWrite); toWrite.splice(0,toWrite.length,..._lk.keep);
+  if(!toWrite.length){ if(_lk.msg) alert(_lk.msg+'\n\nNothing left to save.'); else toast('Nothing to save','warn'); return;}
   const conflictsUsed=_histConflicts.filter(c=>c.choice==='use').length;
   const conflictsKept=_histConflicts.filter(c=>c.choice==='keep').length;
   const unresolved=_histConflicts.filter(c=>!c.choice).length;
   if(unresolved>0){toast(`Please resolve all conflicts first (${unresolved} remaining)`,'warn');return;}
   const msg=`You are about to save ${toWrite.length} shift${toWrite.length!==1?'s':''} to the database.`
-    +(conflictsUsed||conflictsKept?`\n\nConflicts: ${conflictsUsed} resolved using uploaded · ${conflictsKept} kept existing`:'');
+    +(conflictsUsed||conflictsKept?`\n\nConflicts: ${conflictsUsed} resolved using uploaded · ${conflictsKept} kept existing`:'')+(_lk.msg?'\n\n'+_lk.msg:'');
   if(!confirm(msg+'\n\nProceed?')) return;
   const busyEl=document.getElementById('hist-busy');
   if(busyEl){busyEl.style.display='block';busyEl.innerHTML='<span style="animation:spin 1s linear infinite;display:inline-block;margin-right:6px">⏳</span>Grouping shifts by employee…';}
@@ -7075,7 +7099,7 @@ function renderPayroll(){
   const tbody=document.getElementById('payroll-tbody');
   if(!tbody) return;
 
-  const rows=PLANNERS.filter(p=>(p.status||'active')!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC').map(p=>{
+  const rows=PLANNERS.filter(p=>(p.status||'active')!=='' && p.position!=='Head of COE' && p.position!=='Head of SPC' && activeInRange(p,from,to)).map(p=>{
     const sh=SHIFTS[p.uid]||{};
     let workDays=0,cal=0,el=0,sl=0,otherLeave=0,lateHrs=0,cCount=0,cpTaken=0;
     const slDates=[];
@@ -7100,7 +7124,7 @@ function renderPayroll(){
     }
 
     // CP Balance: opening balance + /C count - CP taken
-    const cpBal=(p.openingBalance||0)+cCount-cpTaken;
+    const cpBal=cpOpening(p,year)+cCount-cpTaken;
     const slTip=slDates.sort().join(', ')||'—';
 
     // SL occurrences for the payroll period year
@@ -7292,7 +7316,7 @@ function renderWorkingHours(){
     const st=p.status||'active';
     if(st===''||st==='inactive') return false;
     if(p.position==='Head of COE'||p.position==='Head of SPC') return false;
-    if(p.hireDate){const hy=parseInt((p.hireDate||'').substring(0,4));if(hy>year) return false;}
+    if(!activeInYear(p,year)) return false;
     return true;
   });
   if(q) list=list.filter(p=>{
@@ -7518,7 +7542,7 @@ function renderSLRecord(){
   const summaryBar=document.getElementById('slr-summary-bar');
   if(!tbody) return;
 
-  let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC');
+  let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&activeInYear(p,year));
   if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
   list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
 
@@ -7585,7 +7609,7 @@ function renderSLRecord(){
   const sel=document.getElementById('cp-year');
   if(!sel) return;
   const cur=new Date().getFullYear();
-  for(let y=cur;y>=2019;y--){
+  for(let y=cur;y>=2020;y--){
     const o=document.createElement('option');
     o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
   }
@@ -7599,13 +7623,9 @@ function renderCPBalance(){
   if(!tbody) return;
 
   let list=PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC');
-  if(stFilter==='active') list=list.filter(p=>(p.status||'active')==='active');
-  // Filter by hire date — don't show employee in years before they were hired
-  list=list.filter(p=>{
-    if(!p.hireDate) return true;
-    const hireYear=parseInt((p.hireDate||'').substring(0,4));
-    return hireYear<=year;
-  });
+  if(stFilter==='active') list=list.filter(p=>statusOkForYear(p,year,'active'));
+  // Timeline rule: only people employed during the selected year
+  list=list.filter(p=>activeInYear(p,year));
   if(q) list=list.filter(p=>((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q));
   list.sort((a,b)=>((a.firstName||'')+(a.lastName||'')).localeCompare((b.firstName||'')+(b.lastName||'')));
 
@@ -7638,8 +7658,9 @@ function renderCPBalance(){
     const offBalance=offEarned-offTaken;
 
     // CP/C balance (unchanged logic)
-    const opening=parseFloat(p.openingBalance||0);
-    const balance=opening+cEarned-cpTaken;
+    const is2020=(year===2020);
+    const opening=cpOpening(p,year);
+    const balance=is2020?(parseFloat(p.cp2020)||0):(opening+cEarned-cpTaken);
     const balColor=balance<0?'#C8303A':balance===0?'var(--text2)':'#166534';
     const name=(p.firstName||'')+' '+(p.lastName||'');
 
@@ -7660,7 +7681,7 @@ function renderCPBalance(){
       <td style="font-weight:600">${name}</td>
       <td><span class="uid-badge">${p.uid}</span></td>
       <td>${posBadge(p.position)}</td>
-      <td style="text-align:center;color:var(--text2)">${opening>0?'+'+opening:opening}</td>
+      <td style="text-align:center;color:var(--text2)">${is2020?'—':(opening>0?'+'+opening:opening)}</td>
       <td style="text-align:center;color:#166534;font-weight:600">${cEarned>0?'+'+cEarned:'—'}</td>
       <td style="text-align:center;color:${cpTaken>0?'#C8303A':'var(--text2)'}">${cpTaken>0?'-'+cpTaken:'—'}</td>
       <td style="text-align:center;font-weight:700;font-size:13px;color:${balColor}">${balance>0?'+':''}${balance}</td>
@@ -7701,7 +7722,7 @@ function renderAlerts(){
   const leaveCodes=['CAL','EL','PAL','PH','ML','DL','SGL','BL','CP','SL'];
   const allAlerts=[];
 
-  PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&(p.status||'active')==='active'&&(!q||((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q))).forEach(p=>{
+  PLANNERS.filter(p=>p.position!=='Head of COE'&&p.position!=='Head of SPC'&&(p.status||'active')==='active'&&activeInYear(p,year)&&(!q||((p.firstName||'')+(p.lastName||'')+(p.uid||'')).toLowerCase().includes(q))).forEach(p=>{
     const sh=SHIFTS[p.uid]||{};
     const name=(p.firstName||'')+' '+(p.lastName||'');
 
@@ -7797,7 +7818,7 @@ function renderAlerts(){
         if(code.split('/').slice(1).includes('C')) cEarned++;
         if(code.split('/')[0]==='CP') cpTaken++;
       }
-      const opening=parseFloat(p.openingBalance||0);
+      const opening=cpOpening(p,year);
       const balance=opening+cEarned-cpTaken;
       if(balance<0){
         allAlerts.push({
@@ -7883,7 +7904,7 @@ function refreshAlertsBadge(){
       if(code.split('/').slice(1).includes('C')) cEarned++;
       if(code.split('/')[0]==='CP') cpTaken++;
     });
-    if((parseFloat(p.openingBalance||0)+cEarned-cpTaken)<0) count++;
+    if((cpOpening(p,year)+cEarned-cpTaken)<0) count++;
   });
   const navLabel=document.getElementById('alerts-nav-label');
   if(navLabel) navLabel.innerHTML=`Alerts${count>0?` <span style="background:#C8303A;color:#fff;font-size:9px;padding:1px 5px;border-radius:8px;margin-left:3px">${count}</span>`:''}`;
@@ -7895,7 +7916,7 @@ function refreshAlertsBadge(){
   const sel=document.getElementById('dq-year');
   if(!sel) return;
   const cur=new Date().getFullYear();
-  for(let y=cur;y>=2019;y--){
+  for(let y=cur;y>=2020;y--){
     const o=document.createElement('option');
     o.value=y; o.textContent=y; if(y===cur) o.selected=true; sel.appendChild(o);
   }
@@ -8686,24 +8707,97 @@ async function _dqLoad(){
   _dqLoaded=true;
   try{ const d=await db.collection('settings').doc('dq_validation').get(); DQ_VAL=d.exists?(d.data()||{}):{}; }catch(e){ DQ_VAL={}; }
 }
+function _dqPrevOk(p,year){ // previous year must be validated first (only if the person was employed then, and from 2020 on)
+  const py=year-1; if(py<2020||!p) return true;
+  return !activeInYear(p,py) || dqLocked(p.uid,py);
+}
 function _dqManualCell(uid,year){
+  const p=PLANNERS.find(x=>x.uid===uid);
   const v=((DQ_VAL[year]||{})[uid])||{};
-  const tip=v.ok?`Validated by ${v.by||'?'} on ${(v.at||'').slice(0,10)}${v.note?' — '+v.note:''}`:'Not validated yet';
-  return `<td style="text-align:center;background:${v.ok?'#EDE9FE':'transparent'};white-space:nowrap" title="${tip.replace(/"/g,'&quot;')}"><label style="cursor:pointer;font-size:11px;font-weight:700;color:#5B21B6"><input type="checkbox" ${v.ok?'checked':''} onchange="dqValidate('${uid}',${year},this.checked)"> ${v.ok?'Validated':'Validate'}</label> <span style="cursor:pointer" title="Add / edit a note" onclick="dqNote('${uid}',${year})">${v.note?'📝':'✎'}</span></td>`;
+  const isAdmin=!ACCESS_ME||ACCESS_ME.admin;
+  const prevOk=_dqPrevOk(p,year);
+  const dis=(!isAdmin||(!v.ok&&!prevOk))?'disabled':'';
+  let tip=v.ok?`🔒 Validated by ${v.by||'?'} on ${(v.at||'').slice(0,10)}${v.note?' — '+v.note:''} — ${year} is locked for this person`:(!prevOk?`Validate ${year-1} first`:(!isAdmin?'Only admins can validate':'Not validated yet'));
+  return `<td style="text-align:center;background:${v.ok?'#EDE9FE':'transparent'};white-space:nowrap" title="${tip.replace(/"/g,'&quot;')}"><label style="cursor:${dis?'not-allowed':'pointer'};font-size:11px;font-weight:700;color:${dis&&!v.ok?'#94A3B8':'#5B21B6'}"><input type="checkbox" ${v.ok?'checked':''} ${dis} onchange="dqValidate('${uid}',${year},this.checked)"> ${v.ok?'🔒 Validated':'Validate'}</label> <span style="cursor:pointer" title="Add / edit a note" onclick="dqNote('${uid}',${year})">${v.note?'📝':'✎'}</span></td>`;
 }
 async function _dqSave(year){
   try{ await db.collection('settings').doc('dq_validation').set({[year]:DQ_VAL[year]||{}},{merge:true}); }
   catch(e){ toast('Save failed: '+e.message,'err'); }
 }
 async function dqValidate(uid,year,on){
+  if(ACCESS_ME&&!ACCESS_ME.admin){ toast('Only admins can validate or unlock a year','warn'); renderDataQuality(); return; }
+  const p=PLANNERS.find(x=>x.uid===uid);
   DQ_VAL[year]=DQ_VAL[year]||{}; const old=DQ_VAL[year][uid]||{};
-  DQ_VAL[year][uid]=on?{ok:true,by:currentUser?.email||'',at:new Date().toISOString(),note:old.note||''}:{ok:false,note:old.note||''};
-  await _dqSave(year); renderDataQuality();
+  if(on){
+    if(!_dqPrevOk(p,year)){ toast(`Validate ${year-1} first for this person`,'warn'); renderDataQuality(); return; }
+    DQ_VAL[year][uid]={ok:true,by:currentUser?.email||'',at:new Date().toISOString(),note:old.note||''};
+    await _dqSave(year);
+  } else {
+    const later=Object.keys(DQ_VAL).map(Number).filter(y=>y>year&&dqLocked(uid,y)).sort();
+    if(later.length && !confirm(`Un-validating ${year} will also unlock ${later.join(', ')} for this person (their data becomes editable again). Continue?`)){ renderDataQuality(); return; }
+    if(!later.length && !confirm(`Unlock ${year} for this person? Their ${year} roster, leave and CP data become editable again.`)){ renderDataQuality(); return; }
+    DQ_VAL[year][uid]={ok:false,note:old.note||''}; await _dqSave(year);
+    for(const y of later){ DQ_VAL[y][uid]={ok:false,note:(DQ_VAL[y][uid]||{}).note||''}; await _dqSave(y); }
+  }
+  renderDataQuality();
 }
 async function dqNote(uid,year){
   DQ_VAL[year]=DQ_VAL[year]||{}; const old=DQ_VAL[year][uid]||{ok:false};
   const n=prompt('Note for this employee (what you checked / what is wrong):',old.note||''); if(n===null) return;
   DQ_VAL[year][uid]={...old,note:n.trim()}; await _dqSave(year); renderDataQuality();
+}
+
+// ══════════════════════════════════════
+// TIMELINE RULE — a person appears only in the periods they were employed
+// ══════════════════════════════════════
+function _dP(v){ if(!v) return null; if(v.toDate) return v.toDate(); const d=new Date((v+'').includes('T')?v:v+'T00:00:00'); return isNaN(d.getTime())?null:d; }
+function activeInRange(p,from,to){
+  const h=_dP(p.hireDate), x=_dP(p.exitDate);
+  if(h && h>to) return false;
+  if(x && x<from) return false;
+  return true;
+}
+function activeInYear(p,y){ y=parseInt(y); return activeInRange(p,new Date(y,0,1),new Date(y,11,31)); }
+// "Active only" filter for a past/future year: current actives + people who left during that year
+function statusOkForYear(p,y,stFilter){
+  if(stFilter!=='active') return true;
+  if(_derivedExitStatus(p)==='active') return true;
+  const x=_dP(p.exitDate); return !!x && x.getFullYear()===parseInt(y);
+}
+
+// ══════════════════════════════════════
+// CP: 2020 closing balance → 2021 opening → chained year by year
+// ══════════════════════════════════════
+function cpYearTotals(p,y){
+  const sh=SHIFTS[p.uid]||{}; let earned=0,taken=0;
+  for(const [dk,code] of Object.entries(sh)){
+    if(!dk.startsWith(y+'-')) continue;
+    const parts=(code||'').split('/');
+    if(parts.slice(1).includes('C')) earned++;
+    if(parts[0]==='CP') taken++;
+  }
+  return {earned,taken};
+}
+function cpOpening(p,year){
+  year=parseInt(year);
+  if(year<=2020) return 0;
+  const base=(p.cp2020!=null&&p.cp2020!=='')?(parseFloat(p.cp2020)||0):(parseFloat(p.openingBalance||0)||0);
+  let bal=base;
+  for(let y=2021;y<year;y++){ const t=cpYearTotals(p,y); bal+=t.earned-t.taken; }
+  return bal;
+}
+
+// ══════════════════════════════════════
+// VALIDATION LOCK (per person, per year) — set in Data Quality Check
+// ══════════════════════════════════════
+function dqLocked(uid,year){ return !!(((typeof DQ_VAL!=='undefined'?DQ_VAL:{})[parseInt(year)]||{})[uid]||{}).ok; }
+function dqLockedDate(uid,ds){ return dqLocked(uid,(ds||'').slice(0,4)); }
+function lockedFilter(items){
+  const keep=[], sk={};
+  items.forEach(it=>{ if(dqLockedDate(it.uid,it.date)){ const k=it.uid+'|'+it.date.slice(0,4); sk[k]=(sk[k]||0)+1; } else keep.push(it); });
+  const lines=Object.keys(sk).map(k=>{ const [u,y]=k.split('|'); const p=PLANNERS.find(x=>x.uid===u); return `• ${p?((p.firstName||'')+' '+(p.lastName||'')).trim():u} — ${y}: ${sk[k]} cell(s)`; });
+  const n=Object.values(sk).reduce((a,b)=>a+b,0);
+  return {keep,skipped:n,msg:n?`🔒 ${n} cell(s) skipped because that person's year is validated (locked):\n${lines.join('\n')}`:''};
 }
 let _hiringTab = 'ops';
 let _hiringRecords = [];   // cached from Firestore
